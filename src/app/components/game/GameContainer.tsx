@@ -4,7 +4,6 @@ import BusyOverlay from "@/app/components/game/BusyOverlay";
 import GameV2 from "@/app/components/game/GameV2";
 import SpectatorView from "@/app/components/game/SpectatorView";
 import { useJoinRoom } from "@/app/hooks/useJoinRoom";
-import { useLeaveRoom } from "@/app/hooks/useLeaveRoom";
 import { useUserStore } from "@/app/store/userStore";
 import { gameStrings } from "@/lib/client/ui/game-strings";
 import { buildLoginUrl } from "@/lib/client/ui/return-to";
@@ -57,9 +56,6 @@ function GameV2Flow({
 }) {
     const router = useRouter();
     const playerName = useUserStore((s) => s.playerName);
-    const [roomClosedMessage, setRoomClosedMessage] = useState<string | null>(
-        null,
-    );
     const joinedRef = useRef(false);
 
     logger.withMetadata({ roomId, playerName }).info("GameV2Flow mount");
@@ -76,8 +72,6 @@ function GameV2Flow({
         handleStartGame,
     } = useJoinRoom(roomId, playerName);
 
-    useLeaveRoom(roomId, connection);
-
     useEffect(() => {
         if (connection === CONNECTED && userId && !joinedRef.current) {
             joinedRef.current = true;
@@ -85,22 +79,6 @@ function GameV2Flow({
             onJoinComplete(userId);
         }
     }, [connection, userId, onJoinComplete]);
-
-    const handleRoomClosed = useCallback(() => {
-        logger.withMetadata({ isHost }).info("handleRoomClosed");
-        if (isHost) {
-            router.push("/lobby");
-            return;
-        }
-        setRoomClosedMessage(gameStrings.hostLeftTheRoom);
-    }, [router, isHost]);
-
-    useEffect(() => {
-        if (!roomClosedMessage) return;
-        logger.info("room closed, redirecting to lobby");
-        const timeout = setTimeout(() => router.push("/lobby"), 2500);
-        return () => clearTimeout(timeout);
-    }, [roomClosedMessage, router]);
 
     if (!playerName) {
         logger.warn("no playerName, redirecting to login");
@@ -114,28 +92,18 @@ function GameV2Flow({
             if (!userId) return null;
             logger.debug("rendering GameV2 (CONNECTED)");
             return (
-                <>
-                    <GameV2
-                        gameState={gameState!}
-                        isHost={isHost}
-                        isStartingGame={isStartingGame}
-                        key={roomId}
-                        language={language}
-                        onRoomClosed={handleRoomClosed}
-                        onStartGame={handleStartGame}
-                        onStateChange={handleStateChange}
-                        roomId={roomId}
-                        roomName={roomName}
-                        userId={userId}
-                    />
-                    {roomClosedMessage && (
-                        <BusyOverlay
-                            message={roomClosedMessage}
-                            detail={gameStrings.returningToLobby}
-                            role="alertdialog"
-                        />
-                    )}
-                </>
+                <GameV2
+                    gameState={gameState!}
+                    isHost={isHost}
+                    isStartingGame={isStartingGame}
+                    key={roomId}
+                    language={language}
+                    onStartGame={handleStartGame}
+                    onStateChange={handleStateChange}
+                    roomId={roomId}
+                    roomName={roomName}
+                    userId={userId}
+                />
             );
         case CONNECTING:
             logger.debug("rendering BusyOverlay (CONNECTING)");

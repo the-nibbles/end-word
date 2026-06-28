@@ -1,3 +1,4 @@
+import { randomUUID } from "@/shared/utils";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
@@ -11,7 +12,7 @@ export const useUserStore = create<PlayerSession>()(
     persist(
         (set) => ({
             playerName: "",
-            clientId: crypto.randomUUID(),
+            clientId: randomUUID(),
             setName: (name: string) => set({ playerName: name }),
         }),
         { name: "user-storage" },

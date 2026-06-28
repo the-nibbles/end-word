@@ -64,6 +64,7 @@ Korean 끝말잇기 & English word-chain multiplayer game.
 | **See all user flows (explored and unexplored)** | `use-cases.md` |
 | Understand the full architecture | `architecture.md` |
 | Fix a bug / work with hooks / add components | `agent-notes.md` |
+| **Write or understand tests (E2E + unit)** — **INSTRUCTION MANUAL: follow commands exactly** — also contains **Testing Routes** registry | `testing.md` |
 | Understand why something was built a certain way | `decisions.md` |
 | Find a specific term or component | `glossary.md` |
 | See feature list / check what's implemented | `features.md` |
@@ -87,10 +88,13 @@ Korean 끝말잇기 & English word-chain multiplayer game.
 | Supabase realtime | `src/app/hooks/useRoomChannel.ts` |
 | Timer tick + death | `src/app/hooks/useCountdown.ts` |
 | Server game logic | `src/app/server/game/roomService.ts` |
+| Player exit orchestrator | `src/app/server/game/playerExitService.ts` |
+| Client exit hook | `src/app/hooks/usePlayerExit.ts` |
 | DB reads/writes | `src/app/server/game/roomDb.ts` |
 | Broadcast to clients | `src/app/server/game/roomBroadcast.ts` |
 | API client (browser→server) | `src/lib/client/api/room.ts` |
 | Site lock (server) | `src/lib/site-lock.ts` |
 | Site lock (shared constants) | `src/shared/site-lock.ts` |
 | Typed env access | `src/app/server/env.ts` |
+| Shared player exit types | `src/shared/playerExit.ts` |
 | Test infrastructure (E2E) | `tests/e2e/room-flow.spec.ts` |

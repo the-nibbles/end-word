@@ -13,9 +13,13 @@ import {
     type RoomFlowTestName,
 } from "@tests/e2e/test-names";
 import { spawn } from "child_process";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
+import path from "path";
 // Playwright internal APIs - not officially documented, may change between versions
 import { loadConfigFromFile } from "playwright/lib/common/configLoader";
 import { runAllTestsWithConfig } from "playwright/lib/runner/testRunner";
+
+const stripAnsi = (s: string) => s.replace(/\x1B\[[0-9;]*[a-zA-Z]/g, "");
 
 /**
  * Custom Playwright Test Runner
@@ -56,12 +60,47 @@ function runTestSpawn(
     console.log("Environment variables: ", envVars);
     console.log("Command: ", command);
 
+    const logDir = `test-results/playwright/custom-runner/${testName}`;
+    mkdirSync(logDir, { recursive: true });
+
     const child = spawn(command, {
         stdio: "inherit",
         shell: process.platform === "win32",
     });
 
     child.on("exit", (code) => {
+        // Extract browser/client logs from Playwright JSON report's stdout entries
+        try {
+            const jsonReporter = ((playwrightConfig as any).reporter as any[])?.find(
+                (r: any) => r[0] === "json",
+            );
+            const reportFile = jsonReporter?.[1]?.outputFile ?? `test-results/playwright/runner/out.json`;
+            const reportPath = path.resolve(process.cwd(), reportFile);
+            if (existsSync(reportPath)) {
+                const report = JSON.parse(readFileSync(reportPath, "utf-8"));
+                const logLines: string[] = [];
+                for (const suite of report.suites ?? []) {
+                    for (const spec of suite.specs ?? []) {
+                        for (const test of spec.tests ?? []) {
+                            for (const result of test.results ?? []) {
+                                for (const entry of result.stdout ?? []) {
+                                    logLines.push(stripAnsi((entry.text ?? "").replace(/\n$/, "")));
+                                }
+                            }
+                        }
+                    }
+                }
+                if (logLines.length > 0) {
+                    writeFileSync(path.join(logDir, "browser-client-merged.log"), logLines.join("\n") + "\n");
+                }
+            }
+        } catch { /* ignore parse errors */ }
+
+        // Copy structured server log
+        const serverLogSrc = path.join(process.cwd(), "logs", "server.log");
+        if (existsSync(serverLogSrc)) {
+            copyFileSync(serverLogSrc, path.join(logDir, "server.log"));
+        }
         process.exit(code ?? 1);
     });
 }
@@ -86,15 +125,34 @@ async function runTestInProcess(
     console.log("Running test: ", testName);
     console.log("Environment variables: ", envVars);
 
+    const logDir = `test-results/playwright/custom-runner/${testName}`;
+    const browserLogFile = path.join(logDir, "browser-client-merged.log");
+    mkdirSync(logDir, { recursive: true });
+
+    // Tee console output to file (captures browser logs from page.on("console") handler)
+    const origLog = console.log.bind(console);
+    const origWarn = console.warn.bind(console);
+    const origError = console.error.bind(console);
+    const tee = (fn: (...args: unknown[]) => void, ...args: unknown[]) => {
+        appendFileSync(
+            browserLogFile,
+            args.map((a) => (typeof a === "string" ? stripAnsi(a) : JSON.stringify(a))).join(" ") + "\n",
+        );
+        fn(...args);
+    };
+    console.log = (...args: unknown[]) => tee(origLog, ...args);
+    console.warn = (...args: unknown[]) => tee(origWarn, ...args);
+    console.error = (...args: unknown[]) => tee(origError, ...args);
+
     const config = await loadConfigFromFile(undefined, {
         ...playwrightConfig,
         quiet: true,
-        outputDir: `test-results/playwright/custom-runner/${testName}/`,
+        outputDir: logDir,
         reporter: [
             [
                 "json",
                 {
-                    outputFile: `test-results/playwright/custom-runner/${testName}/out.json`,
+                    outputFile: path.join(logDir, "out.json"),
                 },
             ],
         ],
@@ -114,6 +172,15 @@ async function runTestInProcess(
                 ? { message: err.message, stack: err.stack }
                 : { message: String(err) };
         return { status: "failed", duration, error };
+    } finally {
+        console.log = origLog;
+        console.warn = origWarn;
+        console.error = origError;
+
+        const serverLogSrc = path.join(process.cwd(), "logs", "server.log");
+        if (existsSync(serverLogSrc)) {
+            copyFileSync(serverLogSrc, path.join(logDir, "server.log"));
+        }
     }
 }
 
@@ -179,6 +246,9 @@ const testConfigs: Partial<Record<RoomFlowTestName, RunTestConfig>> = {
             MOCK_GET_RANDOM_WORD: "true",
             MOCK_LOOKUP_WORD: "true",
             MOCK_RANDOM_WORD: "boss",
+            // MOCK_SUPABASE: "true",
+            // NEXT_PUBLIC_MOCK_SUPABASE: "true",
+            SITE_PASSWORD: ""
         },
         enableUi: true,
     },

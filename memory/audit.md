@@ -42,6 +42,15 @@ After changes to memory files:
 - [ ] Run `git diff` on the `memory/` directory. Skim every changed line. Does anything look wrong at a glance?
 - [ ] If a hook name, file path, or import was changed in one file, was it changed everywhere else it appears (cross-reference with grep)?
 
+## Post-Code-Change Verification
+
+After any code change (not just memory-file changes):
+
+- [ ] Run `npm run lint` — no new errors beyond known pre-existing baseline.
+- [ ] Run `npm run check` (`tsc --noEmit`) — zero compilation errors.
+- [ ] **Session-user trap check**: For every API route touched, grep for `getSessionUser()` and verify the caller identity is NOT conflated with the action target. If `userId` is overridden with `user.id` from the session, confirm the route is always a self-service action (the caller is the subject) — not a proxy action.
+- [ ] **Server log cross-check**: Before concluding a server path is safe, verify the userId in the server log matches expectations by cross-referencing with join/connection logs from the same test run, not by assuming the ID is the intended target.
+
 ---
 
 ## Resolving Findings

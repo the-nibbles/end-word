@@ -4,6 +4,27 @@ Important context, conventions, and observations for AI agents working on this p
 
 ## Conventions
 
+### Instruction Manuals
+
+Some memory files are **instruction manuals** — their content must be followed as a step-by-step script, not treated as background reference. These files have a bold **INSTRUCTION MANUAL** banner at the top.
+
+When a task maps to an instruction manual file:
+- Read the relevant section
+- Execute commands exactly as written (same flags, same order, same arguments)
+- If a command fails, re-read the manual before improvising
+- If stuck, follow the golden rule: ask the user
+
+Currently designated: `testing.md` (agent-browser patterns).
+
+### Testing Routes
+
+When the user asks to do testing, the agent must present the known testing routes (registered in `testing.md` under "Testing Routes") and ask which to run. Do not start executing without user confirmation.
+
+Testing route protocol:
+1. State the available routes and their descriptions
+2. Ask the user which route to run
+3. Once confirmed, open the instruction manual and follow it verbatim
+
 ### Logging
 - **Hooks + room API client**: Use `LogLayer` + `ConsoleTransport` from `loglayer` npm package. Pattern: `new LogLayer({ transport: new ConsoleTransport({...}) }).withPrefix("Name")`, then `logger.withMetadata({...}).info/debug()`.
 - **Components**: Use `createLogger("ModuleName")` from `@/lib/client/logging`. Pattern: `logger.info("msg")`, `logger.debug("msg", { data })`.
@@ -25,14 +46,7 @@ Important context, conventions, and observations for AI agents working on this p
 - `@root/` resolves to project root
 
 ### Testing
-- **Unit tests**: Vitest with jsdom at `tests/unit/`, setup file: `tests/unit/setup.ts`
-- **E2E tests**: Playwright at `tests/e2e/`. Main test file: `room-flow.spec.ts` (1250+ lines).
-  - `npm run test:playwright:prod` — Production redirect test
-  - `npm run test:playwright:custom <testName>` — Run specific E2E test by name
-  - Test names defined in `tests/e2e/test-names.ts`
-- **Important**: In `tests/unit/setup.ts`, all `import` statements MUST come before `process.env` assignments due to ESM import hoisting
-- `MOCK_SUPABASE=true` environment variable enables mock Supabase for offline testing
-- E2E tests use `DomEntry` type with pre-configured locators; update `setupPages()` when UI changes
+See [`testing.md`](testing.md) for the complete testing reference — E2E patterns, test harness, custom test slot, `navigateToGameStart` flow, agent-browser usage, multiplayer waiting, and unit test conventions.
 
 ### Auth Pattern
 - Two HTTP-only cookies: `end-word-site-access` (site-wide password) and per-room access cookie
@@ -87,3 +101,4 @@ Important context, conventions, and observations for AI agents working on this p
 16. **Environment variables not in env.d.ts**: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` (Supabase project), `SITE_PASSWORD` (site lock), `NODE_ENV` — all required for production but not typed.
 17. **Per-room access cookie**: `roomAccessCookie(roomId)` from `@/shared/site-lock` generates `end-word-room-${roomId}` cookie. Set on join, cleared on leave.
 18. **`gameStatus.ts` state machine**: `resolveGameStatus()` determines status transitions (waiting→playing→finished→dissolved) based on player counts, health, and game state. Separate from the GameState reducer.
+19. **`getSessionUser()` assumption trap (CRITICAL)**: When tracing an API route from client call to server handler, always identify TWO identities — the *caller* (authenticated by the session cookie) and the *target* (who the action applies to). A route like `POST /player-exit` that always does `{ ...body, userId: user.id }` works for self-service actions (LEAVE, TIMEOUT) but BROKES when a proxy caller (e.g. the host calling DISCONNECT for another player) is involved. The server log will show the session user's ID, not the intended target's ID. Cross-reference user IDs across join logs and exit logs to catch this — if the ID in a DISCONNECT log matches the host's join log, the route is dissolving the host instead of disconnecting the target.

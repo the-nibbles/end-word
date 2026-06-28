@@ -156,3 +156,16 @@ export async function dissolveRoomApi(roomId: string) {
 	logger.withMetadata(data).info("dissolveRoomApi result");
 	return data;
 }
+
+export async function playerExitApi(roomId: string, type: string, targetUserId?: string) {
+	logger.withMetadata({ roomId, type, targetUserId }).info("playerExitApi");
+	const res = await fetch(`/api/rooms/${roomId}/player-exit`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ type, targetUserId }),
+		keepalive: true,
+	});
+	const data = await res.json() as Promise<{ dissolved: boolean; gameState: GameStateEmit | null }>;
+	logger.withMetadata(data).info("playerExitApi result");
+	return data;
+}

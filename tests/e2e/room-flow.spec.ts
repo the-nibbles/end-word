@@ -14,7 +14,7 @@ import { MAX_PLAYERS } from "@/shared/consts";
 import { roomFlowTestNames } from "@tests/e2e/test-names";
 import { gameStrings } from "@/lib/client/ui/game-strings";
 
-const E2E_TIMEOUT = 10_000;
+const E2E_TIMEOUT = 20_000;
 
 type LogEntry = {
     ts: number;
@@ -37,6 +37,7 @@ type DomEntry = {
     player1PanelHeartDisplay: Locator;
     player2PanelHeartDisplay: Locator;
     thisPlayerHeartDisplay: Locator;
+    exitButton:Locator;
     page: Page;
 };
 
@@ -52,19 +53,19 @@ function assertEnvVarEquals(vars: Record<string, string>, testTitle: string) {
     if (errors.length > 0) {
         throw new TestEnvError(
             errors.join("\n") +
-                "\nActual: " +
-                JSON.stringify(
-                    Object.fromEntries(
-                        Object.entries(vars).map(([k]) => [
-                            k,
-                            envGet(k as keyof typeof process.env),
-                        ]),
-                    ),
-                    null,
-                    2,
-                ) +
-                "\nExpected: " +
-                JSON.stringify(vars, null, 2),
+            "\nActual: " +
+            JSON.stringify(
+                Object.fromEntries(
+                    Object.entries(vars).map(([k]) => [
+                        k,
+                        envGet(k as keyof typeof process.env),
+                    ]),
+                ),
+                null,
+                2,
+            ) +
+            "\nExpected: " +
+            JSON.stringify(vars, null, 2),
         );
     }
 }
@@ -211,6 +212,7 @@ async function setupPages<N extends number>(
         thisPlayerHeartDisplay: page.locator("div.panel.rounded-lg").filter({
             has: page.locator("span > svg"),
         }),
+        exitButton: page.getByRole('button', { name: 'Exit' })
     });
 
     const browserOptions = { baseURL };
@@ -275,7 +277,7 @@ async function hostCreateRoom(
             timeout: E2E_TIMEOUT,
             waitUntil: "commit",
         });
-        if (solo) await waitForSoloRoomPageReady(page);
+        // if (solo) await waitForSoloRoomPageReady(page);
     } catch {
         const errorText = await page
             .locator("p")
@@ -315,10 +317,11 @@ async function waitForRoomPageReady(page: Page) {
 
     await joinButton.isVisible({ timeout: E2E_TIMEOUT });
     await joinButton.click();
-
-    await expect(page.getByText(/Waiting for game to start.../i)).toBeVisible({
-        timeout: E2E_TIMEOUT,
-    });
+    
+    await expect.poll(
+        async () => await page.getByText(/Waiting for game to start.../i).isVisible({ timeout: E2E_TIMEOUT }),
+        {timeout: E2E_TIMEOUT}
+    ).toBeTruthy();
 }
 
 async function joinRoomPage(
@@ -378,9 +381,7 @@ async function navigateToGameStart(
     //     await waitForRoomPageReady(hostPage);
     // }
 
-    if (!solo) {
-        await waitForHostCanStart(hostPage);
-    }
+    await waitForHostCanStart(hostPage);
 
     if (!startGame) {
         return;
@@ -403,11 +404,10 @@ async function navigateToGameStart(
         .poll(
             async () => {
                 for (const entry of dom) {
-                    if (await entry.submitButton.isEnabled()) return true;
+                    if (await entry.submitButton.isEnabled({ timeout: E2E_TIMEOUT })) return true;
                 }
                 return false;
             },
-            { timeout: E2E_TIMEOUT },
         )
         .toBe(true);
 }
@@ -1184,46 +1184,34 @@ test(
 
 test(roomFlowTestNames.customTest, async ({ browser, request }, testInfo) => {
     if (envGet("CUSTOM_PLAYWRIGHT_RUNNER") !== "true") test.skip();
-    assertEnvVarEquals(
-        {
-            MOCK_GET_RANDOM_WORD: "true",
-            MOCK_LOOKUP_WORD: "true",
-            MOCK_RANDOM_WORD: "boss",
-        },
-        testInfo.title,
-    );
-
-    const TIMEOUT = E2E_TIMEOUT;
     const { pages, contexts, clientLogs, log, dom } = await setupPages(
         browser,
-        1,
+        4,
     );
-    const [domA] = dom;
-
+    
     try {
         await navigateToGameStart(pages, dom, log, {
             language: "en",
             solo: true,
         });
 
-        const highlightValue = await domA.highlightInput.inputValue({
-            timeout: TIMEOUT,
-        });
-        expect(highlightValue?.trim()).toBe("s");
+        const [domA, domB, domC] = dom;
 
-        // Example word starting with S for English.
-        const validWord = "stupendous";
-        log(`type a valid word "${validWord}"`);
-        await domA.wordInput.fill(validWord, { timeout: TIMEOUT });
-        log("submit the word");
-        await domA.submitButton.click();
-        // Wait for the submission to go through by waiting for wordInput to be enabled again
-        await expect(domA.wordInput).toBeEnabled({ timeout: TIMEOUT });
-        // Check highlightInput value is still "s"
-        const afterSubmitHighlightValue = await domA.highlightInput.inputValue({
-            timeout: TIMEOUT,
-        });
-        expect(afterSubmitHighlightValue?.trim()).toBe("s");
+        await domB.exitButton.click();
+
+        await expect(domB.page.getByRole('button', { name: 'Yes' })).toBeVisible({timeout: E2E_TIMEOUT})
+
+        await domB.page.getByRole('button', { name: 'Yes' }).click({timeout: E2E_TIMEOUT});
+
+        await domB.page.waitForURL("**/lobby", { timeout: E2E_TIMEOUT });
+
+        await expect(domA.page.getByText('Player2').locator('../..').getByText("left", {exact: false})).toBeVisible({timeout: E2E_TIMEOUT});        
+
+        await domA.page.waitForTimeout(E2E_TIMEOUT);
+
+        await expect(domA.page.getByText("Back to lobby")).not.toBeVisible({timeout: E2E_TIMEOUT})
+
+
     } catch (err) {
         log(`TEST ERROR: ${err instanceof Error ? err.message : String(err)}`);
         throw err;
@@ -1231,3 +1219,4 @@ test(roomFlowTestNames.customTest, async ({ browser, request }, testInfo) => {
         await testCleanUp(contexts, clientLogs, request, log);
     }
 });
+

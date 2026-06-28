@@ -7,7 +7,7 @@
 | **Proxy** | Route handler (`src/proxy.ts`) that replaces Next.js middleware. Intercepts every request to enforce site lock and room invite access rules. |
 | **GameStateEmit** | Serialized game state sent from server to clients via Supabase Realtime broadcast. Contains full game state minus client-local fields. |
 | **GameStateClient** | Local client-side game state derived by merging `GameStateEmit` with client-specific fields (`thisPlayer`, `timeRemaining`). |
-| **GameContainer** | Main client-side orchestrator component (`src/app/components/game/GameContainer.tsx`). Thin wrapper that wires `useJoinRoom`, `useLeaveRoom`, and renders GameV2 or SpectatorView based on mode. |
+| **GameContainer** | Main client-side orchestrator component (`src/app/components/game/GameContainer.tsx`). Thin wrapper that wires `useJoinRoom` and renders GameV2 or SpectatorView based on mode. Exit handling delegated to `usePlayerExit` inside GameV2. |
 | **GameV2** | Active gameplay layout component (`src/app/components/game/GameV2.tsx`). Renders input, timer, player cards, overlays, definitions panel. |
 | **Auth Path** | Routes exempt from site lock: `/site-login`, `/api/site-auth`, `/api/dictionary/*`. |
 | **End Word** | The game name. A Korean 끝말잇기 (word-chain) game supporting both Korean and English word chains. |
@@ -31,3 +31,6 @@
 | **Hangul FSM** | Finite state machine in `fsm.txt` + `input-validation.ts` for Korean syllable composition validation. States: S0 → S_ㄱ → S_가 → S_강 → S_값. |
 | **roomAccessCookie** | Per-room cookie (`end-word-room-${roomId}`) set on join and cleared on leave, allowing non-auth guests to access a specific room. |
 | **resolveGameStatus** | State machine function in `gameStatus.ts` that determines game status transitions (waiting→playing→finished→dissolved) based on player counts, health, and game state. |
+| **playerExitService** | Server orchestrator (`src/app/server/game/playerExitService.ts`) providing a single entry point for all player exit types: LEAVE, DISCONNECT, TIMEOUT, DISSOLVE, CONVERT_TO_SPECTATOR. Called by the unified `POST /player-exit` API route. |
+| **usePlayerExit** | Client-side hook (`src/app/hooks/usePlayerExit.ts`) replacing the removed `useLeaveRoom.ts`. Provides `exitGame()`, `isExiting`, `onRoomClosed`, `roomClosedMessage`. Handles pagehide listener, Strict Mode debounce via `scheduleExit`/`cancelExit`. |
+| **targetUserId** | Optional field in `PlayerExitEvent` for proxy actions where the caller (e.g. host) acts on behalf of another user (e.g. disconnected player). The API route validates the caller is authorized (room host) before using targetUserId instead of the session user's ID. |

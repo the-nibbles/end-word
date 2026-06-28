@@ -46,6 +46,73 @@ When working on any feature or bug that touches a user flow, update [`use-cases.
 - If listed under **Unexplored** and you've now observed it — move it to **Explored** and document what actually happened (not just what was inferred).
 - If entirely new — add it to the appropriate category with details.
 
+## R7: Always run `npm run lint` and `npm run check` after every code change
+
+After any code modification (new files, edits, deletions, renames), run both:
+
+```
+npm run lint
+npm run check
+```
+
+`lint` catches `.ts`/`.tsx` code-quality issues (unused vars, `any`, import style).  
+`check` (`tsc --noEmit`) catches TypeScript compilation errors (missing imports, type mismatches, duplicate identifiers).
+
+Do not consider a change complete until both pass. If pre-existing errors exist, ensure no *new* errors were introduced (compare against a known-good baseline).
+
+---
+
+## R8: Present testing routes before executing
+
+When the user asks to perform testing, the agent must first present the known testing routes from `testing.md`'s Testing Routes table and ask which to run. The agent must not begin any testing workflow without user confirmation.
+
+---
+
+## R9: API route handlers must explicitly distinguish the caller from the action target
+
+Every API route that calls `getSessionUser()` derives the *caller's* identity from the session cookie. Do not assume that identity is also the *target* of the action.
+
+**Pattern to follow** when a route performs an action on behalf of someone other than the caller:
+
+1. Accept a `targetUserId` field in the request body.
+2. Validate that the caller is authorized to act on behalf of `targetUserId` (e.g., verify the caller is the room host).
+3. Pass `targetUserId` (not the caller's session ID) to the service function.
+4. Log both `callerId` and `targetUserId` separately so the two are distinguishable in logs.
+
+**Anti-pattern** (the bug that motivated this rule):
+```typescript
+// ❌ Route uses session user as both caller and target implicitly
+const result = await handlePlayerExit(admin, roomId, { ...body, userId: user.id });
+// When the host calls this on behalf of a disconnected player,
+// user.id is the HOST, not the disconnected player. Room dissolves.
+```
+
+**Verification checklist for any API route edit:**
+- [ ] Does this route call `getSessionUser()`?
+- [ ] Is the session user always the person the action applies to, or could it be a proxy caller?
+- [ ] If proxy: is there a `targetUserId` in the request body, and is it validated?
+- [ ] Are `callerId` and `targetUserId` logged separately in this handler?
+
+After any code modification (new files, edits, deletions, renames), run both:
+
+```
+npm run lint
+npm run check
+```
+
+`lint` catches `.ts`/`.tsx` code-quality issues (unused vars, `any`, import style).  
+`check` (`tsc --noEmit`) catches TypeScript compilation errors (missing imports, type mismatches, duplicate identifiers).
+
+Do not consider a change complete until both pass. If pre-existing errors exist, ensure no *new* errors were introduced (compare against a known-good baseline).
+
+---
+
+## R8: Present testing routes before executing
+
+When the user asks to perform testing, the agent must first present the known testing routes from `testing.md`'s Testing Routes table and ask which to run. The agent must not begin any testing workflow without user confirmation.
+
+---
+
 ## R6: Memory files must be evidence-based, not assumed
 
 Before writing any claim in a memory file (`memory/*.md`), verify it against the actual source code:

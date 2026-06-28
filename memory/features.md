@@ -20,7 +20,10 @@
 | Structured client logging (logger.debug/info/error) | Done | — | `@/lib/client/logging` with level filtering; server buffer (500 entries) |
 | Click-to-copy invite link in waiting overlay | Done | — | `navigator.clipboard.writeText()` on invite URL in GameOverlay |
 | Player list in waiting room overlay | Done | — | Active player names displayed below spinner in waiting popup |
-| useJoinRoom / useLeaveRoom hooks | Done | — | Extracted from GameContainer; `useLeaveRoom` handles tab close + Strict Mode |
+| useJoinRoom hook | Done | — | Extracted from GameContainer; manages connection state, join flow, start game |
+| Unfied player exit orchestrator (playerExitService.ts) | Done | — | Single entry point for LEAVE, DISCONNECT, TIMEOUT, DISSOLVE, CONVERT_TO_SPECTATOR; replaces scattered exit logic across roomService.ts |
+| usePlayerExit hook | Done | — | Client-side exit hook replacing useLeaveRoom.ts; provides exitGame(), isExiting, onRoomClosed, roomClosedMessage; handles pagehide + Strict Mode debounce |
+| Proxy-identity guard (targetUserId) | Done | — | API routes that proxy actions on behalf of another user (host DISCONNECT) must accept explicit targetUserId body field; prevents session-user assumption bug |
 | TimerBar animation driven by remainingSeconds | Done | — | CSS `@keyframes shrink-width` with duration set to actual remaining time |
 | Word submission includes client countdown in POST | Done | — | Server updates `timeRemaining` for submitting player before broadcast |
 | useCountdown via react-timer-hook useStopwatch | Done | — | Pausable per-player countdown; starts on "playing", pauses via `isPaused` |

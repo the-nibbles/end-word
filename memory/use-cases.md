@@ -55,7 +55,9 @@ These are inferred from the codebase but haven't been observed interactively. Ea
 The emote picker has 8 reactions (hurry, panic, praise, sad, taunt, thinking, etc.). Clicking one broadcasts it via the realtime channel with a 1500ms per-user throttle. Receiving an emote triggers a framer-motion animated banner overlay (scale/rotate/opacity, 2.5s). **Questions**: What does this feel like in a tense game? Can emotes distract or encourage? Does the banner overlap the input area?
 
 ### Players Leaving Mid-Match
-When a player disconnects or leaves, the host's `useRoomChannel` detects the presence-leave event. **Questions**: In a 2-player game, does the remaining player win immediately? In 3-4 player games, does the turn skip the departed player? Does the PlayerCard update instantly — grey out, show "left" status, or disappear?
+When a player leaves via the Exit button, the client calls `playerExitApi("LEAVE")`. Server's `handlePlayerLeave` marks the player as `left: true` (or removes + compacts if ≤2 active players remain). Game status stays `"playing"` unless all remaining players die from health/timer. The host's `useRoomChannel` detects the presence-leave event and sends `playerExitApi("DISCONNECT", targetUserId)` — a proxy action where the host specifies which player disconnected. The server validates the caller is host and uses `targetUserId` instead of the session user. PlayerCard shows "left" status. Turn skips departed players via `markPlayerLeft()`'s while-loop advancing past inactive seats.
+
+**Critical bug found (fixed)**: Originally the host's DISCONNECT call omitted `targetUserId`, causing the server to use the host's own session ID — which triggered `handlePlayerLeave`'s host-dissolve path, destroying the room for everyone.
 
 ### What Losing a Life Looks Like
 Timer expiry is instant death, but the visual experience is unknown. **Questions**: Is there any animation — a flash, a shake? Does the dead player's card grey out or show a skull? Does it feel dramatic or muted?

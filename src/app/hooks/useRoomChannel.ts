@@ -1,7 +1,7 @@
 "use client";
 
 import { useSupabase } from "@/app/components/SupabaseProvider";
-import { dissolveRoomApi } from "@/lib/client/api/room";
+import { playerExitApi } from "@/lib/client/api/room";
 import { toGameStateEmit } from "@/shared/GameState";
 import { isCompletedGameRow, rowToGameState } from "@/shared/roomRow";
 import type { RoomRow } from "@/shared/roomTypes";
@@ -53,12 +53,11 @@ export function useRoomChannel(
 		onWordDefinition?: (definition: WordDefinitionPayload) => void;
 		onSpectatorsUpdate?: (spectators: Spectator[]) => void;
 		onEmote?: (payload: EmotePayload) => void;
-		onPlayerLeft?: (leavingPlayers: Array<{ userId: string; seat: number }>) => GameStateEmit | null | undefined;
 		presenceSeat?: number;
 	}
 ) {
 	const supabase = useSupabase();
-	const { userId, isHost, onUpdate, onRoomClosed, onTimerSync, onTimerSyncRequest, onTypingDraft, onWordDefinition, onSpectatorsUpdate, onEmote, onPlayerLeft, presenceSeat } = options;
+	const { userId, isHost, onUpdate, onRoomClosed, onTimerSync, onTimerSyncRequest, onTypingDraft, onWordDefinition, onSpectatorsUpdate, onEmote, presenceSeat } = options;
 	const onUpdateRef = useRef(onUpdate);
 	const onRoomClosedRef = useRef(onRoomClosed);
 	const onTimerSyncRef = useRef(onTimerSync);
@@ -67,7 +66,6 @@ export function useRoomChannel(
 	const onWordDefinitionRef = useRef(onWordDefinition);
 	const onSpectatorsUpdateRef = useRef(onSpectatorsUpdate);
 	const onEmoteRef = useRef(onEmote);
-	const onPlayerLeftRef = useRef(onPlayerLeft);
 	const channelRef = useRef<RealtimeChannel | null>(null);
 	const subscribedRef = useRef(false);
 	const dissolvedRef = useRef(false);
@@ -96,10 +94,6 @@ export function useRoomChannel(
 	useEffect(() => {
 		onWordDefinitionRef.current = onWordDefinition;
 	}, [onWordDefinition]);
-
-	useEffect(() => {
-		onPlayerLeftRef.current = onPlayerLeft;
-	}, [onPlayerLeft]);
 
 	useEffect(() => {
 		onSpectatorsUpdateRef.current = onSpectatorsUpdate;
@@ -216,15 +210,9 @@ export function useRoomChannel(
 						.filter((p): p is RoomPresenceMeta & { seat: number } => !p.is_host && p.seat !== undefined);
 					if (leaving.length === 0) return;
 
-					logger.withMetadata({ leaving: leaving.map(p => ({ userId: p.user_id, seat: p.seat })) }).info("players left, updating state as host");
-					const newState = onPlayerLeftRef.current?.(leaving.map((p) => ({ userId: p.user_id, seat: p.seat })));
-					if (newState) {
-						onUpdateRef.current(newState);
-						void channel.send({
-							type: "broadcast",
-							event: "gameStateUpdate",
-							payload: newState,
-						});
+					logger.withMetadata({ leaving: leaving.map(p => ({ userId: p.user_id, seat: p.seat })) }).info("players left, calling server exit");
+					for (const p of leaving) {
+						void playerExitApi(roomId, "DISCONNECT", p.user_id);
 					}
 					return;
 				}
@@ -234,7 +222,7 @@ export function useRoomChannel(
 
 				logger.info("host left, dissolving room as non-host");
 				dissolvedRef.current = true;
-				void dissolveRoomApi(roomId).finally(() => {
+				void playerExitApi(roomId, "DISSOLVE").finally(() => {
 					onRoomClosedRef.current?.();
 				});
 			})

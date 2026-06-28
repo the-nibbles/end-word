@@ -28,8 +28,8 @@
 - *Edit*: New file under `src/app/api/`, add path to `isAuthPath()` or `isRoomInvitePath()` in `src/proxy.ts` as needed
 
 **"I want to change how rooms are created/joined/left"**
-- *Read*: `src/app/api/rooms/route.ts` (create), `src/app/api/rooms/join/route.ts`, `src/app/server/game/roomService.ts`, `src/app/server/game/roomDb.ts`, `src/app/hooks/useJoinRoom.ts`, `src/app/hooks/useLeaveRoom.ts`
-- *Edit*: Route file + `roomService.ts` + possibly `roomDb.ts` if schema changes
+- *Read*: `src/app/api/rooms/route.ts` (create), `src/app/api/rooms/join/route.ts`, `src/app/server/game/roomService.ts`, `src/app/server/game/roomDb.ts`, `src/app/hooks/useJoinRoom.ts`, `src/app/hooks/usePlayerExit.ts`, `src/app/server/game/playerExitService.ts`
+- *Edit*: Route file + `playerExitService.ts` + `usePlayerExit.ts` + `roomService.ts` + possibly `roomDb.ts` if schema changes
 
 ---
 
@@ -92,8 +92,17 @@
 - *Edit*: `src/shared/GameState.ts` almost always
 
 **"Player joining/leaving is broken"**
-- *Read*: `src/shared/GameState.ts` (addPlayer, removePlayer, markPlayerLeft, compactActivePlayers), `src/app/server/game/roomService.ts` (joinRoom, leaveRoom), `src/app/hooks/useJoinRoom.ts`, `src/app/hooks/useRoomChannel.ts` (presence handler)
-- *Edit*: `GameState.ts` or `roomService.ts`
+- *Read*: `src/shared/GameState.ts` (addPlayer, removePlayer, markPlayerLeft, compactActivePlayers), `src/app/server/game/roomService.ts` (joinRoom), `src/app/server/game/playerExitService.ts` (handlePlayerLeave, handlePlayerDeath, handleTimerExpiry), `src/app/hooks/usePlayerExit.ts`, `src/app/hooks/useRoomChannel.ts` (presence handler, DISCONNECT proxy call)
+- *Edit*: `playerExitService.ts`, `usePlayerExit.ts`, or `GameState.ts`
+
+**"I want to add or change a player exit type"**
+- *Read*: `src/shared/playerExit.ts` (PlayerExitType, PlayerExitEvent), `src/app/server/game/playerExitService.ts` (handlePlayerExit switch), `src/app/api/rooms/[roomId]/player-exit/route.ts` (targetUserId validation), `src/app/hooks/usePlayerExit.ts`
+- *Edit*: `playerExit.ts` (add type), `playerExitService.ts` (add case in switch), route if proxy-auth logic changes
+
+**"The game ends when a player leaves"**
+- *Likely cause*: Host's DISCONNECT proxy call lacks `targetUserId` → server uses host's session ID → `handlePlayerLeave` sees host as the leaver → room dissolves.
+- *Read*: `src/app/hooks/useRoomChannel.ts` (presence leave handler), `src/app/api/rooms/[roomId]/player-exit/route.ts` (targetUserId validation), `src/app/server/game/playerExitService.ts:83-87` (host dissolve check)
+- *Fix*: Ensure `playerExitApi(roomId, "DISCONNECT", p.user_id)` passes the leaving player's userId as `targetUserId`
 
 ---
 
@@ -103,6 +112,7 @@
 - *Read*: `tests/e2e/room-flow.spec.ts` (DomEntry pattern, setupPages, helper functions), `tests/e2e/test-names.ts` (add your test name), `tests/e2e/custom-runner.ts` (how tests are launched)
 - *Edit*: `room-flow.spec.ts` (or new file) + `test-names.ts`
 - *Run*: `npm run test:playwright:custom <testName>`
+- *Logs*: `test-results/playwright/custom-runner/<testName>/` — browser + server logs saved to file
 
 **"I want to write a unit test"**
 - *Read*: `tests/unit/setup.ts` (MSW, storage control), an existing test, `src/mocks/test-server.ts` (startMswTestServer), `src/mocks/handlers.ts` (mock API handlers)

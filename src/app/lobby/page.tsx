@@ -33,6 +33,15 @@ export default function LobbyPage() {
 	const busyMessage = lobbyBusy === "create" ? gameStrings.creatingRoom : gameStrings.joiningRoom;
 	lobbyBusyRef.current = isLobbyBusy;
 
+	const TIMER_OPTIONS = [
+		15,
+		30,
+		45,
+		60,
+		90,
+		60 * 60, // "infinity"
+	  ] as const;
+
 	const loadRooms = useCallback(async () => {
 		if (lobbyBusyRef.current) return;
 		try {
@@ -214,15 +223,16 @@ export default function LobbyPage() {
 						<p className="text-xs font-semibold mb-2 uppercase tracking-wide" style={{ color: "var(--b-muted)" }}>
 							Timer per player
 						</p>
-						<div className="flex gap-1">
-							{[15, 30, 45, 60, 90].map((t) => (
+						<div className="flex gap-1 overflow-x-auto">
+							{TIMER_OPTIONS.map((value) => (
 								<button
-									key={t}
+									key={value}
 									type="button"
-									className={`btn-fsm flex-1 ${timerDuration === t ? "btn-fsm--active" : "btn-fsm--ghost"}`}
-									onClick={() => setTimerDuration(t)}
+									className={`btn-fsm flex-1 ${timerDuration === value ? "btn-fsm--active" : "btn-fsm--ghost"
+										}`}
+									onClick={() => setTimerDuration(value)}
 								>
-									{t}s
+									{value === 60 * 60 ? "∞" : `${value}s`}
 								</button>
 							))}
 						</div>

@@ -22,7 +22,7 @@ import type {
     Spectator,
 } from "@/shared/types";
 import { DEFAULT_HEALTH } from "@/shared/consts";
-import { turnToPlayerIndex } from "@/shared/utils";
+import { randomUUID, turnToPlayerIndex } from "@/shared/utils";
 import type { TimerSyncPayload } from "@/shared/timerSync";
 import type { TypingDraftPayload } from "@/shared/typingDraft";
 import { appendDefinitionToHistory } from "@/shared/wordDefinition";
@@ -171,7 +171,7 @@ export default function SpectatorView({
     const handleEmoteReceive = useCallback((payload: EmotePayload) => {
         logger.withMetadata({ seat: payload.seat, value: payload.value }).debug("handleEmoteReceive");
         if (payload.userId === userId) return;
-        setActiveEmotes((prev) => [...prev, { ...payload, id: crypto.randomUUID() }]);
+        setActiveEmotes((prev) => [...prev, { ...payload, id: randomUUID() }]);
     }, [userId]);
 
     const handleEmoteComplete = useCallback((id: string) => {

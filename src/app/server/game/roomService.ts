@@ -5,35 +5,26 @@ import {
 	wordStartsWithMatchLetter,
 } from "@/app/server/dictionary";
 import { resolveKoreanExplanation } from "@/app/server/dictionary/english-korean";
-import { broadcastRoomGameState, broadcastRoomWordDefinition, broadcastRoomSpectators } from "@/app/server/game/roomBroadcast";
+import { broadcastRoomGameState, broadcastRoomWordDefinition } from "@/app/server/game/roomBroadcast";
 import {
-	archiveRoom,
 	buildFreshRoomState,
-	dissolveRoom,
 	fetchRoom,
 	fetchRoomByInviteCode,
 	generateInviteCode,
 	persistRoomState,
-	removeRoomSpectator,
 	rowToGameState,
 } from "@/app/server/game/roomDb";
+import { handlePlayerDeath } from "@/app/server/game/playerExitService";
+import { resolveGameStatus } from "@/shared/gameStatus";
 import type { RoomListItem, RoomRow } from "@/shared/roomTypes";
 import {
 	addPlayer,
-	decreasePlayerHealth,
-	endGame,
 	getPlayerByClientId,
-	killPlayer,
-	nextTurn,
 	progressNextTurn,
 	setTimerForPlayer,
-	compactActivePlayers,
-	markPlayerLeft,
-	removePlayer,
 	toGameStateEmit
 } from "@/shared/GameState";
-import { isActivePlayer, normalizeEnglishWord, getAlivePlayerCount, shouldEndGameOnPlayerDeath } from "@/shared/utils";
-import { resolveGameStatus } from "@/shared/gameStatus";
+import { normalizeEnglishWord, randomUUID } from "@/shared/utils";
 import { DEFAULT_HEALTH, ENGLISH_MIN_WORD_LENGTH } from "@/shared/consts";
 import type { GameLanguage, GameState, GameStateEmit, PlayerWithId, SubmitResult } from "@/shared/types";
 import { isWordAlreadyUsed } from "@/shared/usedWords";
@@ -80,7 +71,7 @@ export async function createRoom(
 		const { data, error } = await admin
 			.from("rooms")
 			.insert({
-				roomid: crypto.randomUUID(),
+				roomid: randomUUID(),
 				roomname: options.roomName,
 				playercount: 0,
 				invite_code: inviteCode,
@@ -248,15 +239,15 @@ export async function submitWord(
 
 	const currentMatchLetter = state.matchLetter.block;
 	if (!wordStartsWithMatchLetter(word, currentMatchLetter, language)) {
-		return invalidWord(admin, roomId, state, userId, `Word must start with "${currentMatchLetter}"`);
+		return handlePlayerDeath(admin, roomId, state, userId, `Word must start with "${currentMatchLetter}"`);
 	}
 
 	if (isWordAlreadyUsed(state, word)) {
-		return invalidWord(admin, roomId, state, userId, "Word already used");
+		return handlePlayerDeath(admin, roomId, state, userId, "Word already used");
 	}
 
 	if (language === "en" && normalizeEnglishWord(word).length < ENGLISH_MIN_WORD_LENGTH) {
-		return invalidWord(
+		return handlePlayerDeath(
 			admin,
 			roomId,
 			state,
@@ -267,7 +258,7 @@ export async function submitWord(
 
 	const valid = await validateWord(word, language);
 	if (!valid) {
-		return invalidWord(admin, roomId, state, userId, `Word is not valid`);
+		return handlePlayerDeath(admin, roomId, state, userId, `Word is not valid`);
 	}
 	const definition = valid[1];
 	if (language === "en") {
@@ -301,180 +292,10 @@ export async function submitWord(
 	};
 }
 
-async function invalidWord(
-	admin: SupabaseClient,
-	roomId: string,
-	state: GameState,
-	userId: string,
-	reason: string
-): Promise<SubmitResult> {
-	const player = getPlayerByClientId(state, userId);
-	if (!player || player.seat === undefined) {
-		logger.info("roomService", "invalidWord player not found", { roomId, userId, reason });
-		return { success: false, reason };
-	}
-
-	const playerDead = player.health === 1;
-	const shouldEndGame = shouldEndGameOnPlayerDeath(state, player.health);
-
-	let nextState = decreasePlayerHealth(state, player.health, player.seat);
-	if (shouldEndGame) {
-		nextState = endGame(nextState);
-		const emit = toGameStateEmit(nextState);
-		// Persist finished state before archive so Realtime delivers to other players
-		// (RLS blocks SELECT on archived rows for postgres_changes subscribers).
-		await persistRoomState(admin, roomId, nextState);
-		await broadcastRoomGameState(admin, roomId, emit);
-		await archiveRoom(admin, roomId, "finished");
-		logger.info("roomService", "invalidWord game ended", { roomId, userId, reason });
-		return {
-			success: false,
-			reason,
-			gameState: emit,
-		};
-	}
-
-	if (playerDead) {
-		nextState = nextTurn(nextState);
-	}
-
-	await persistRoomState(admin, roomId, nextState);
-	logger.info("roomService", "invalidWord health decreased", { roomId, userId, reason, playerDead });
-	return {
-		success: false,
-		reason,
-		gameState: toGameStateEmit(nextState),
-	};
-}
-
-export type TimerExpiryResult =
-	| { success: true; gameState: GameStateEmit }
-	| { success: false; reason: string };
-
-/**
- * Called when a player's timer expires.
- * Kills the player (health → 0), advances the turn,
- * and ends the game if only one (or zero) players remain alive.
- */
-export async function timerExpired(
-	admin: SupabaseClient,
-	roomId: string,
-	userId: string
-): Promise<TimerExpiryResult> {
-	const row = await fetchRoom(admin, roomId);
-	if (!row || row.archived_at) {
-		logger.info("roomService", "timerExpired room not found", { roomId });
-		return { success: false, reason: "Room not found" };
-	}
-
-	const state: GameState = { ...rowToGameState(row), language: row.language };
-
-	if (state.status !== "playing") {
-		logger.info("roomService", "timerExpired not playing", { roomId });
-		return { success: false, reason: "Game is not in progress" };
-	}
-
-	const player = getPlayerByClientId(state, userId);
-	if (!player || player.seat === undefined) {
-		logger.info("roomService", "timerExpired player not in room", { roomId, userId });
-		return { success: false, reason: "Player not in room" };
-	}
-
-	let nextState: GameState = killPlayer(state, player.seat);
-
-	const aliveCount = getAlivePlayerCount(nextState);
-	if (aliveCount <= 1) {
-		nextState = endGame(nextState);
-		await persistRoomState(admin, roomId, nextState);
-		await broadcastRoomGameState(admin, roomId, toGameStateEmit(nextState));
-		await archiveRoom(admin, roomId, "finished");
-		logger.info("roomService", "timerExpired game ended", { roomId, userId, aliveCount });
-		return { success: true, gameState: toGameStateEmit(nextState) };
-	}
-
-	nextState = nextTurn(nextState);
-	await persistRoomState(admin, roomId, nextState);
-	await broadcastRoomGameState(admin, roomId, toGameStateEmit(nextState));
-	logger.info("roomService", "timerExpired turn advanced", { roomId, userId, aliveCount });
-	return { success: true, gameState: toGameStateEmit(nextState) };
-}
-
-export async function leaveRoom(
-	admin: SupabaseClient,
-	roomId: string,
-	userId: string
-): Promise<{ dissolved: boolean; gameState: GameStateEmit | null }> {
-	const row = await fetchRoom(admin, roomId);
-	if (!row) {
-		logger.info("roomService", "leaveRoom room not found", { roomId });
-		return { dissolved: false, gameState: null };
-	}
-
-	if (row.host_user_id === userId) {
-		logger.info("roomService", "leaveRoom host dissolved", { roomId, userId });
-		await dissolveRoom(admin, roomId);
-		return { dissolved: true, gameState: null };
-	}
-
-	let state: GameState = { ...rowToGameState(row), language: row.language };
-	const player = getPlayerByClientId(state, userId);
-	if (!player) {
-		logger.info("roomService", "leaveRoom player not found", { roomId, userId });
-		return { dissolved: false, gameState: toGameStateEmit(state) };
-	}
-
-	const activeBeforeLeave = state.players.filter((p) => isActivePlayer(p)).length;
-
-	if (activeBeforeLeave <= 2) {
-		state = removePlayer(state, player);
-		state = compactActivePlayers(state);
-	} else {
-		state = markPlayerLeft(state, player);
-	}
-
-	state = { ...state, language: row.language };
-	if (state.connectedPlayers === 0) {
-		state = { ...state, turn: 0 };
-	}
-
-	const emit = toGameStateEmit(state);
-	await persistRoomState(admin, roomId, state);
-	await broadcastRoomGameState(admin, roomId, emit);
-
-	const updated = await removeRoomSpectator(admin, roomId, userId);
-	if (updated.length > 0 || row.spectators?.some((s) => s.uid === userId)) {
-		await broadcastRoomSpectators(roomId, updated);
-	}
-
-	logger.info("roomService", "leaveRoom success", { roomId, userId, activeBeforeLeave });
-	return { dissolved: false, gameState: emit };
-}
-
-/** Called by remaining players when presence shows the host disconnected. */
-export async function dissolveRoomAsMember(
-	admin: SupabaseClient,
-	roomId: string,
-	userId: string
-): Promise<{ dissolved: boolean }> {
-	const row = await fetchRoom(admin, roomId);
-	if (!row || row.archived_at) {
-		logger.info("roomService", "dissolveRoomAsMember room not found or archived", { roomId });
-		return { dissolved: false };
-	}
-	if (row.host_user_id === userId) {
-		logger.info("roomService", "dissolveRoomAsMember is host, skip", { roomId, userId });
-		return { dissolved: false };
-	}
-
-	if (row.player_user_map[userId] === undefined) {
-		logger.info("roomService", "dissolveRoomAsMember not a player", { roomId, userId });
-		return { dissolved: false };
-	}
-
-	const dissolved = await dissolveRoom(admin, roomId);
-	logger.info("roomService", "dissolveRoomAsMember success", { roomId, userId });
-	return { dissolved };
-}
+export { handlePlayerDeath } from "@/app/server/game/playerExitService";
+export { handlePlayerLeave as leaveRoom } from "@/app/server/game/playerExitService";
+export { handleTimerExpiry as timerExpired, dissolveRoomAsMember } from "@/app/server/game/playerExitService";
+export type { TimerExpiryResult } from "@/app/server/game/playerExitService";
 
 export { listPublicRooms } from "@/app/server/game/roomDb";
 export type { RoomListItem };

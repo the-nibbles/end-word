@@ -5,6 +5,7 @@ import DefinitionsPanel from "@/app/components/game/DefinitionsPanel";
 import GameBoardLayout from "@/app/components/game/GameBoardLayout";
 import GameOverlay from "@/app/components/game/GameOverlay";
 import GameTopBar from "@/app/components/game/GameTopBar";
+import { usePlayerExit } from "@/app/hooks/usePlayerExit";
 import {
 	focusInputBox,
 	getInputValue,
@@ -20,16 +21,12 @@ import PlayStatusGrid from "@/app/components/game/PlayStatusGrid";
 import { useGameState } from "@/app/hooks/useGameState";
 import { useRoomChannel } from "@/app/hooks/useRoomChannel";
 import { useTypingDraft } from "@/app/hooks/useTypingDraft";
-import {
-	leaveRoomApi,
-	submitWordApi,
-	timerExpiryApi,
-} from "@/lib/client/api/room";
+import { playerExitApi, submitWordApi } from "@/lib/client/api/room";
 import { submitWordCallback } from "@/lib/client/game/word-submit";
 import { gameStrings } from "@/lib/client/ui/game-strings";
 import { ThisPlayerUndefinedError } from "@/shared/errors";
 import { GameStateActionsType, gameStateReducer } from "@/shared/GameState";
-import { resolveGameStatus } from "@/shared/gameStatus";
+
 import {
 	DictionaryEntry,
 	GameState,
@@ -43,6 +40,7 @@ import {
 	isPlayerTurn,
 	turnToPlayerIndex,
 	numberToSeconds,
+	randomUUID,
 } from "@/shared/utils";
 import { appendDefinitionToHistory } from "@/shared/wordDefinition";
 import { useRouter } from "next/navigation";
@@ -89,7 +87,7 @@ export default function GameV2({
 	isStartingGame = false,
 	onStartGame,
 	onStateChange,
-	onRoomClosed,
+	onRoomClosed: onRoomClosedProp,
 }: GameV2Props) {
 	// =========================================================================
 	// # state / reducer / ref hooks + varibles
@@ -105,7 +103,10 @@ export default function GameV2({
 	const [definitionHistory, setDefinitionHistory] = useState<
 		DictionaryEntry[]
 	>([]);
-	const [isLeavingLobby, setIsLeavingLobby] = useState(false);
+	const { exitGame, isExiting, onRoomClosed } = usePlayerExit({
+		roomId,
+		isHost,
+	});
 	const [activeEmotes, setActiveEmotes] = useState<ActiveEmote[]>([]);
 	const [emotePickerOpen, setEmotePickerOpen] = useState(false);
 	const [emoteThrottled, setEmoteThrottled] = useState(false);
@@ -127,7 +128,7 @@ export default function GameV2({
 	// =========================================================================
 	// ## variables
 	// =========================================================================
-	const interactionLocked = isLeavingLobby || isStartingGame;
+	const interactionLocked = isExiting || isStartingGame;
 	const multiplayer = shouldShowPlayersBar(gameState);
 
 	const turnSeat = turnToPlayerIndex(
@@ -152,29 +153,19 @@ export default function GameV2({
 	// =========================================================================
 	// ## callback hooks
 	// =========================================================================
-	/**
-	 * handleExit handles the process of leaving the current game room.
-	 * It first prevents the action if UI interaction is locked, then sets
-	 * a local state to indicate the user is leaving. It calls the API to
-	 * leave the room and, once complete, navigates the user back to the lobby.
-	 */
 	const handleExit = useCallback(() => {
 		if (interactionLocked) {
 			logger.debug("handleExit blocked (interactionLocked)");
 			return;
 		}
 		logger.info("handleExit");
-		setIsLeavingLobby(true);
-		void leaveRoomApi(roomId).finally(() => {
-			countdown.reset();
-			router.push("/lobby");
-		});
-	}, [router, interactionLocked, roomId]);
+		exitGame();
+	}, [interactionLocked, exitGame]);
 
 	const handleEmoteReceive = useCallback((payload: EmotePayload) => {
 		logger.withMetadata({ seat: payload.seat, value: payload.value }).debug("handleEmoteReceive");
 		if (payload.userId === userId) return;
-		setActiveEmotes((prev) => [...prev, { ...payload, id: crypto.randomUUID() }]);
+		setActiveEmotes((prev) => [...prev, { ...payload, id: randomUUID() }]);
 	}, [userId]);
 
 	const handleEmoteComplete = useCallback((id: string) => {
@@ -188,7 +179,7 @@ export default function GameV2({
 			if (seat === undefined) return;
 
 			const payload: EmotePayload = { userId, seat, kind: "image", value };
-			const activeEmote: ActiveEmote = { ...payload, id: crypto.randomUUID() };
+			const activeEmote: ActiveEmote = { ...payload, id: randomUUID() };
 			setActiveEmotes((prev) => [...prev, activeEmote]);
 			sendEmoteRef.current(payload);
 
@@ -248,57 +239,7 @@ export default function GameV2({
 		);
 	}, []);
 
-	/**
-	 * Calculates the updated game state when one or more players leave the game.
-	 *
-	 * This function is typically invoked when notified that certain players have left the game.
-	 * For each leaving player (specified by their seat number), the corresponding entry in the `players`
-	 * array is set to `null`. If any changes occurred, a new `GameStateEmit` object is returned that reflects
-	 * the updated players and the recalculated number of connected players. If no players were removed,
-	 * the function returns `null`.
-	 *
-	 * @param leavingPlayers Array of objects representing the players who left, each containing their `userId` and `seat`.
-	 * @returns An updated partial game state (`GameStateEmit`) if any player was removed, or `null` if unchanged.
-	 */
-	const onPlayerLeft = useCallback(
-		(leavingPlayers: Array<{ userId: string; seat: number }>) => {
-			const state = gameStateRef.current;
-			if (!state) {
-				logger.warn("onPlayerLeft: no state");
-				return null;
-			}
 
-			logger.withMetadata({ leaving: leavingPlayers }).info("onPlayerLeft");
-			const newPlayers = [...state.players] as GameStateEmit["players"];
-			let changed = false;
-
-			for (const { seat } of leavingPlayers) {
-				if (seat < 0 || seat >= newPlayers.length) continue;
-				newPlayers[seat] = null;
-				changed = true;
-			}
-
-			if (!changed) return null;
-
-			const connectedPlayers = newPlayers.filter(
-				(pl): pl is NonNullable<typeof pl> => pl !== null && !pl.left,
-			).length;
-
-			const newStatus = resolveGameStatus(state.status, {
-				type: "PLAYER_COUNT_CHANGED",
-				prev: state.connectedPlayers,
-				next: connectedPlayers,
-			});
-
-			return {
-				...state,
-				status: newStatus,
-				players: newPlayers,
-				connectedPlayers,
-			} as GameStateEmit;
-		},
-		[],
-	);
 
 	const handleTimerExpire = useCallback(() => {
 		logger.withMetadata({ playerCount, seat: gameState.thisPlayer?.seat }).warn("handleTimerExpire");
@@ -315,9 +256,9 @@ export default function GameV2({
 				payload: [gameState, seat],
 			});
 		}
-		void timerExpiryApi(roomId).then((result) => {
-			if (!result.success) {
-				logger.withMetadata({ reason: result.reason }).warn("handleTimerExpire server timer expiry failed");
+		void playerExitApi(roomId, "TIMEOUT").then((result) => {
+			if (!result.gameState) {
+				logger.withMetadata({ result }).warn("handleTimerExpire server timer expiry failed");
 			}
 		});
 	}, [gameStateDispatch, gameState, roomId]);
@@ -346,7 +287,7 @@ export default function GameV2({
 		userId,
 		isHost,
 		onUpdate: applyRemote,
-		onRoomClosed,
+		onRoomClosed: onRoomClosedProp,
 		onTimerSyncRequest: () => {
 			if (isMyTurn && gameState.status === "playing") {
 				logger.withMetadata({ remaining: countdown.remainingSeconds, paused: countdown.isPaused }).info("timerSync requested, sending");
@@ -369,7 +310,6 @@ export default function GameV2({
 		},
 		onEmote: handleEmoteReceive,
 		onWordDefinition: appendDefinition,
-		onPlayerLeft,
 		presenceSeat: gameState.thisPlayer?.seat,
 	});
 	sendEmoteRef.current = sendEmote;
@@ -531,7 +471,7 @@ export default function GameV2({
 		<>
 			{/*<button className="btn btn-primary" onClick={() => { console.log('[TEST] pause clicked'); setIsSubmitting(true)}}> test pause </button>
             <button className="btn btn-secondary" onClick={() => { console.log('[TEST] resume clicked'); setIsSubmitting(false)}}> test resume </button>*/}
-			{gameState.status === "playing" && isLeavingLobby && (
+			{gameState.status === "playing" && isExiting && (
 				<BusyOverlay message={gameStrings.leavingRoom} />
 			)}
 			<GameOverlay
@@ -542,7 +482,7 @@ export default function GameV2({
 				onStartGame={onStartGame}
 				onBackToLobby={handleExit}
 				isStartingGame={isStartingGame}
-				isLeavingLobby={isLeavingLobby}
+				isLeavingLobby={isExiting}
 				roomId={roomId}
 			/>
 			{/* <p> timer: {countdown.remainingSeconds}</p> */}
@@ -608,19 +548,19 @@ export default function GameV2({
 							onClose={() => setEmotePickerOpen(false)}
 							anchorRef={emoteBtnRef}
 						/>
-                        {!shouldShowPlayersBar(gameState) &&
-                            activeEmotes.map((em, idx) => (
-                                <div
-                                    key={em.id}
-                                    className="g2-emote-banner-wrapper"
-                                    style={{ bottom: `${4 + idx * 36}px` }}
-                                >
-                                    <EmoteBanner
-                                        value={em.value}
-                                        onComplete={() => handleEmoteComplete(em.id)}
-                                    />
-                                </div>
-                            ))}
+						{!shouldShowPlayersBar(gameState) &&
+							activeEmotes.map((em, idx) => (
+								<div
+									key={em.id}
+									className="g2-emote-banner-wrapper"
+									style={{ bottom: `${4 + idx * 36}px` }}
+								>
+									<EmoteBanner
+										value={em.value}
+										onComplete={() => handleEmoteComplete(em.id)}
+									/>
+								</div>
+							))}
 					</div>
 				}
 			/>

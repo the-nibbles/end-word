@@ -23,7 +23,7 @@ src/
   app/
     api/rooms/         — Room CRUD, join, submit, leave, spectate
     components/        — GameContainer, GameV2, TimerBar, PlayerCard, SpectatorView, etc.
-    hooks/             — useTimer, useCountdown, useJoinRoom, useLeaveRoom, useRoomChannel, etc.
+    hooks/             — useTimer, useCountdown, useJoinRoom, usePlayerExit, useRoomChannel, etc.
     lobby/             — Lobby page (create/join)
     room/              — Room page
     site-login/        — Site-wide password gateway
@@ -254,7 +254,7 @@ Full in-process mock of Supabase for offline development. Enabled via `MOCK_SUPA
 
 | Component | Purpose |
 |-----------|---------|
-| `GameContainer.tsx` | Thin orchestrator: wires `useJoinRoom`, `useLeaveRoom`, renders GameV2 or SpectatorView based on mode |
+| `GameContainer.tsx` | Thin orchestrator: wires `useJoinRoom`, renders GameV2 or SpectatorView based on mode |
 | `GameV2.tsx` | Active gameplay layout (input, timer, players, overlays) using `useRoomChannel`, `useGameState`, `useTypingDraft` |
 | `GameOverlay.tsx` | Waiting/starting/finished modal overlays with player list, invite copy, start button, and back-to-lobby |
 | `TimerBar.tsx` | Shrinking timer bar (CSS `@keyframes shrink-width` driven by `remainingSeconds`) |
@@ -278,7 +278,7 @@ Full in-process mock of Supabase for offline development. Enabled via `MOCK_SUPA
 | File | Role |
 |------|------|
 | `useJoinRoom.ts` | Room join flow: fetches room state via GET `/api/rooms/:id`, calls `joinRoomApi()`, manages connection state (CONNECTED/CONNECTING/FAILED), redirects to name entry on site-locked or room-not-found |
-| `useLeaveRoom.ts` | Cleanup on leave: calls `leaveRoomApi()` on tab close (`pagehide` event) and component unmount (with 100ms debounce for React Strict Mode remounts) |
+| `usePlayerExit.ts` | Client exit hook (replaces removed `useLeaveRoom.ts`): calls `playerExitApi("LEAVE")` on Exit button, pagehide, and component unmount (with 100ms debounce for React Strict Mode remounts). Provides `exitGame()`, `isExiting`, `onRoomClosed`, `roomClosedMessage`. |
 | `useRoomChannel.ts` | Supabase Realtime subscription: receives game state broadcasts, typing drafts, word definitions, presence events (host auto-removes disconnected players via `gameStateRef`) |
 | `useGameState.ts` | Derived game state: `isMyTurn`, `isInputDisabled`, `isTimerPaused`, `isSubmitting` computed from `GameStateClient`; used by GameV2 and SpectatorView |
 | `useCountdown.ts` | Per-player countdown via `react-timer-hook` `useStopwatch`; starts on "playing" status, pauses when `isPaused` flag changes, resets on game status transitions |
@@ -289,7 +289,7 @@ Full in-process mock of Supabase for offline development. Enabled via `MOCK_SUPA
 **Two logging systems** exist side by side:
 
 ### 1. `LogLayer` (hooks + room API client) — primary
-Used in all hooks (`useRoomChannel`, `useCountdown`, `useGameState`, `useTypingDraft`, `useJoinRoom`, `useLeaveRoom`) and `src/lib/client/api/room.ts`:
+Used in all hooks (`useRoomChannel`, `useCountdown`, `useGameState`, `useTypingDraft`, `useJoinRoom`, `usePlayerExit`) and `src/lib/client/api/room.ts`:
 ```ts
 import { LogLayer } from "loglayer";
 import { ConsoleTransport } from "loglayer";
