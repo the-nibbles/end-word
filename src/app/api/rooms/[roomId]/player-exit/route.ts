@@ -17,18 +17,30 @@ export async function POST(request: Request, { params }: Params) {
 
   try {
     const { roomId } = await params;
-    const body: PlayerExitEvent & { targetUserId?: string } = await request.json();
+    const body: PlayerExitEvent = await request.json();
 
     // Determine the effective userId for the action.
     // Proxy actions (DISCONNECT on behalf of another player) require the caller to be the host.
-    const targetUserId = body.targetUserId ?? user.id;
-    if (body.targetUserId && body.targetUserId !== user.id) {
+    let targetUserId = body.targetUserId ?? user.id;
+
+    if (body.targetSeat !== undefined) {
+      const row = await fetchRoom(getAdmin(), roomId);
+      const seated = row?.players?.[body.targetSeat];
+      if (!row || !seated?.uid) {
+        logger.info("POST /api/rooms/:id/player-exit", "No player at seat", { roomId, seat: body.targetSeat });
+        return NextResponse.json({ error: "No player at seat" }, { status: 404 });
+      }
+      targetUserId = seated.uid;
+      logger.info("POST /api/rooms/:id/player-exit", "Resolved seat to user", { roomId, seat: body.targetSeat, targetUserId });
+    }
+
+    if (targetUserId !== user.id) {
       const row = await fetchRoom(getAdmin(), roomId);
       if (!row || row.host_user_id !== user.id) {
-        logger.info("POST /api/rooms/:id/player-exit", "Forbidden proxy action", { callerId: user.id, targetUserId: body.targetUserId });
+        logger.info("POST /api/rooms/:id/player-exit", "Forbidden proxy action", { callerId: user.id, targetUserId });
         return NextResponse.json({ error: "Forbidden" }, { status: 403 });
       }
-      logger.info("POST /api/rooms/:id/player-exit", "Proxy exit", { callerId: user.id, targetUserId: body.targetUserId });
+      logger.info("POST /api/rooms/:id/player-exit", "Proxy exit", { callerId: user.id, targetUserId });
     }
 
     const admin = getAdmin();

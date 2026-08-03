@@ -2,25 +2,27 @@ import type { RoomRow } from "@/shared/roomTypes";
 import type { GameStateEmit } from "@/shared/types";
 
 export type RoomPresenceMeta = {
-  user_id: string;
   is_host: boolean;
+  seat?: number;
 };
 
 type SseClient = {
   id: string;
+  /** Presence ref for this subscription; mirrors Supabase's opaque per-subscription ref. */
+  ref: string;
   channel: string;
   send: (data: unknown) => void;
   close: () => void;
 };
 
-type PresenceEntry = RoomPresenceMeta & { key: string };
+type PresenceEntry = RoomPresenceMeta & { ref: string };
 
 type RealtimeEvent =
-  | { type: "system"; event: "SUBSCRIBED" }
+  | { type: "system"; event: "SUBSCRIBED"; ref: string }
   | {
       type: "postgres_changes";
       event: "UPDATE";
-      payload: { new: RoomRow };
+      payload: { new: RoomRow; old?: Partial<RoomRow> };
     }
   | {
       type: "broadcast";
@@ -58,16 +60,17 @@ class RealtimeHub {
     if (!map) return {};
     const state: Record<string, RoomPresenceMeta[]> = {};
     for (const entry of map.values()) {
-      const meta = { user_id: entry.user_id, is_host: entry.is_host };
-      state[entry.key] = [meta];
+      state[entry.ref] = [{ is_host: entry.is_host, ...(entry.seat !== undefined ? { seat: entry.seat } : {}) }];
     }
     return state;
   }
 
-  subscribeSse(channel: string, send: (data: unknown) => void): () => void {
+  subscribeSse(channel: string, send: (data: unknown) => void): { ref: string; unsubscribe: () => void } {
+    const ref = crypto.randomUUID();
     const id = `sse-${++this.nextId}`;
     const client: SseClient = {
       id,
+      ref,
       channel,
       send,
       close: () => {
@@ -75,38 +78,41 @@ class RealtimeHub {
       },
     };
     this.sseClients.set(id, client);
-    send({ type: "system", event: "SUBSCRIBED" } satisfies RealtimeEvent);
+    send({ type: "system", event: "SUBSCRIBED", ref } satisfies RealtimeEvent);
     this.broadcastPresence(channel, "sync");
-    return () => {
-      client.close();
+    return {
+      ref,
+      unsubscribe: () => {
+        client.close();
+      },
     };
   }
 
-  track(channel: string, key: string, meta: RoomPresenceMeta): void {
-    this.channelPresence(channel).set(key, { ...meta, key });
+  track(channel: string, ref: string, meta: RoomPresenceMeta): void {
+    this.channelPresence(channel).set(ref, { ...meta, ref });
     this.broadcastPresence(channel, "sync");
   }
 
-  untrack(channel: string, key: string): void {
+  untrack(channel: string, ref: string): void {
     const map = this.presence.get(channel);
     if (!map) return;
-    const entry = map.get(key);
+    const entry = map.get(ref);
     if (!entry) return;
-    map.delete(key);
+    map.delete(ref);
     this.broadcastToChannel(channel, {
       type: "presence",
       event: "leave",
-      leftPresences: [{ user_id: entry.user_id, is_host: entry.is_host }],
+      leftPresences: [{ is_host: entry.is_host, ...(entry.seat !== undefined ? { seat: entry.seat } : {}) }],
     });
     if (map.size === 0) this.presence.delete(channel);
   }
 
-  emitRoomUpdate(roomId: string, row: RoomRow): void {
+  emitRoomUpdate(roomId: string, row: RoomRow, oldRow?: Partial<RoomRow>): void {
     const channel = `room:${roomId}`;
     this.broadcastToChannel(channel, {
       type: "postgres_changes",
       event: "UPDATE",
-      payload: { new: row },
+      payload: { new: row, ...(oldRow ? { old: oldRow } : {}) },
     });
   }
 

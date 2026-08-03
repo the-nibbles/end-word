@@ -89,7 +89,7 @@ class MockRoomStore {
       updated_at: patch.updated_at ?? new Date().toISOString(),
     };
     this.rooms.set(roomId, next);
-    getRealtimeHub().emitRoomUpdate(roomId, next);
+    getRealtimeHub().emitRoomUpdate(roomId, next, existing);
     return next;
   }
 

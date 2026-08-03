@@ -37,3 +37,28 @@ export function rowToGameState(row: RoomRow): GameStateServer {
 export function isCompletedGameRow(row: RoomRow): boolean {
   return row.status === "finished" && !!row.archived_at;
 }
+
+const GAME_STATE_COLUMNS = [
+  "status",
+  "match_letter",
+  "turn",
+  "players",
+  "player_user_map",
+  "connected_players",
+  "used_words",
+  "timer_duration",
+  "archived_at",
+] as const;
+
+function columnEquals(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+}
+
+/**
+ * True when a rooms-row UPDATE changed any game-state column. Partial writes
+ * (e.g. spectator-list or metadata updates) fire postgres_changes too; clients
+ * must ignore those, since rebuilding state from them applies a stale row.
+ */
+export function roomRowGameStateChanged(oldRow: Partial<RoomRow>, newRow: RoomRow): boolean {
+  return GAME_STATE_COLUMNS.some((col) => !columnEquals(oldRow[col], newRow[col]));
+}

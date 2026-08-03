@@ -17,8 +17,8 @@ export async function GET(request: Request) {
 
   void readMockUserIdFromRequest(request);
 
-  const presenceKey = url.searchParams.get("presenceKey");
   const encoder = new TextEncoder();
+  let ref: string | null = null;
   let unsubscribe: (() => void) | null = null;
 
   const stream = new ReadableStream({
@@ -26,11 +26,13 @@ export async function GET(request: Request) {
       const send = (data: unknown) => {
         controller.enqueue(encoder.encode(`data: ${JSON.stringify(data)}\n\n`));
       };
-      unsubscribe = getRealtimeHub().subscribeSse(channel, send);
+      const sub = getRealtimeHub().subscribeSse(channel, send);
+      ref = sub.ref;
+      unsubscribe = sub.unsubscribe;
     },
     cancel() {
-      if (presenceKey) {
-        getRealtimeHub().untrack(channel, presenceKey);
+      if (ref) {
+        getRealtimeHub().untrack(channel, ref);
       }
       unsubscribe?.();
     },
