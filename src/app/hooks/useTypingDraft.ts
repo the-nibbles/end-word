@@ -5,6 +5,15 @@ import type { TypingDraftPayload } from "@/shared/typingDraft";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ConsoleTransport, LogLayer } from 'loglayer';
 
+const L = "useTypingDraft";
+   const logger = new LogLayer({
+       transport: new ConsoleTransport({
+           logger: console,
+           enabled: false, //process.env.NODE_ENV !== "production",
+           appendObjectData: true
+       })
+   }).withPrefix(L);
+
 const THROTTLE_MS = 80;
 /** Avoid flicker when the typer pauses briefly between keystrokes. */
 const CLEAR_DELAY_MS = 450;
@@ -80,14 +89,6 @@ export function useTypingDraft(
 		sendTypingDraft: (text: string, seat: number) => void;
 	}
 ) {
-	const L = "useTypingDraft";
-	const logger = new LogLayer({
-		transport: new ConsoleTransport({
-			logger: console,
-			enabled: process.env.NODE_ENV !== "production",
-			appendObjectData: true
-		})
-	}).withPrefix(L)
 	const { userId, broadcastEnabled, turnSeat, receiveEnabled, sendTypingDraft } = options;
 	const [remoteDraft, setRemoteDraft] = useState<TypingDraftPayload | null>(null);
 	const sendRef = useRef<(text: string) => void>(() => { });

@@ -1,3 +1,4 @@
+
 "use client";
 
 import { RELEASE_VERSION } from "@/lib/app-version";

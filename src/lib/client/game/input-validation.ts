@@ -106,12 +106,12 @@ export function calculateHighlightText(input: string, matchLetter: MatchLetter):
 
 export function clearInput(
     useInputStore: StoreApi<InputState>,
-    prevInputRef: RefObject<String>,
-    matchLetter: MatchLetter
+    prevInputRef: RefObject<string>,
+    firstHighlightLetter?: string
 ){
     const store = useInputStore.getState();
     store.setInputValue("");
-    store.setHighlightValue(matchLetter.steps[0] || "");
+    store.setHighlightValue(firstHighlightLetter || "");
     prevInputRef.current = "";
     store.setIsError(false);
 }

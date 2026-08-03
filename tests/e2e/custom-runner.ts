@@ -71,6 +71,7 @@ function runTestSpawn(
     child.on("exit", (code) => {
         // Extract browser/client logs from Playwright JSON report's stdout entries
         try {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const jsonReporter = ((playwrightConfig as any).reporter as any[])?.find(
                 (r: any) => r[0] === "json",
             );
@@ -246,8 +247,8 @@ const testConfigs: Partial<Record<RoomFlowTestName, RunTestConfig>> = {
             MOCK_GET_RANDOM_WORD: "true",
             MOCK_LOOKUP_WORD: "true",
             MOCK_RANDOM_WORD: "boss",
-            // MOCK_SUPABASE: "true",
-            // NEXT_PUBLIC_MOCK_SUPABASE: "true",
+            MOCK_SUPABASE: "true",
+            NEXT_PUBLIC_MOCK_SUPABASE: "true",
             SITE_PASSWORD: ""
         },
         enableUi: true,

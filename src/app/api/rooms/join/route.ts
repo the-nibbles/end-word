@@ -40,6 +40,15 @@ export async function POST(request: Request) {
 
 		if (result.success && roomId) {
 			logger.info("POST /api/rooms/join", "Join successful", { roomId, inviteCode: !!body.inviteCode });
+
+			// Best-effort: persist display_name to auth metadata for downstream
+			// routes (spectate, toggle-role). Non-blocking — join already succeeded.
+			try {
+				await admin.auth.admin.updateUserById(user.id, { user_metadata: { display_name: displayName } });
+			} catch (e) {
+				logger.error("POST /api/rooms/join", "Failed to update user metadata", { error: String(e) });
+			}
+
 			const response = NextResponse.json(result, { status: 200 });
 			response.cookies.set(roomAccessCookie(roomId), "1", {
 				httpOnly: true,

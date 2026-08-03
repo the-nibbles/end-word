@@ -129,7 +129,7 @@ export function useRoomChannel(
 
 		channel
 			.on("broadcast", { event: "gameStateUpdate" }, ({ payload }) => {
-				logger.withMetadata({ turn: (payload as GameStateEmit).turn, status: (payload as GameStateEmit).status }).debug("broadcast gameStateUpdate");
+				logger.withMetadata({ turn: (payload as GameStateEmit).turn, status: (payload as GameStateEmit).status, state: JSON.stringify(payload) }).debug("broadcast gameStateUpdate");
 				onUpdateRef.current(payload);
 			})
 			.on("broadcast", { event: TIMER_SYNC_EVENT }, ({ payload }) => {
@@ -161,8 +161,7 @@ export function useRoomChannel(
 				logger.withMetadata({ seat: em.seat, value: em.value }).debug("broadcast emote");
 				onEmoteRef.current?.(em);
 			})
-			.on(
-				"postgres_changes",
+			.on("postgres_changes",
 				{
 					event: "UPDATE",
 					schema: "public",

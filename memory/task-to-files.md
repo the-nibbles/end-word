@@ -143,6 +143,10 @@
 - *Read*: `src/app/components/game/SpectatorView.tsx`, `src/app/api/rooms/[roomId]/spectate/route.ts`, `src/app/api/rooms/[roomId]/dissolve/route.ts`, `src/proxy.ts` (spectate path in extractRoomIdForAction)
 - *Edit*: `SpectatorView.tsx` or spectate route
 
+**"I want to change host↔spectator role toggle"**
+- *Read*: `src/app/server/game/hostRoleService.ts` (handleHostToSpectator, handleSpectatorToHost), `src/app/server/game/roomDb.ts` (addRoomSpectator, removeRoomSpectator), `src/app/server/game/roomBroadcast.ts` (broadcastRoomSpectators)
+- *Edit*: `hostRoleService.ts`, `roomDb.ts`, `roomBroadcast.ts`
+
 ---
 
 ## Styling

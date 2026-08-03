@@ -10,7 +10,6 @@ import { expect, test } from "@playwright/test";
 import { decomposeSyllable } from "@/app/hangul-decomposer";
 import { envGet } from "@/app/server/env";
 import { E2ETestAssertionError, TestEnvError } from "@/shared/errors";
-import { MAX_PLAYERS } from "@/shared/consts";
 import { roomFlowTestNames } from "@tests/e2e/test-names";
 import { gameStrings } from "@/lib/client/ui/game-strings";
 
@@ -37,7 +36,7 @@ type DomEntry = {
     player1PanelHeartDisplay: Locator;
     player2PanelHeartDisplay: Locator;
     thisPlayerHeartDisplay: Locator;
-    exitButton:Locator;
+    exitButton: Locator;
     page: Page;
 };
 
@@ -53,19 +52,19 @@ function assertEnvVarEquals(vars: Record<string, string>, testTitle: string) {
     if (errors.length > 0) {
         throw new TestEnvError(
             errors.join("\n") +
-            "\nActual: " +
-            JSON.stringify(
-                Object.fromEntries(
-                    Object.entries(vars).map(([k]) => [
-                        k,
-                        envGet(k as keyof typeof process.env),
-                    ]),
-                ),
-                null,
-                2,
-            ) +
-            "\nExpected: " +
-            JSON.stringify(vars, null, 2),
+                "\nActual: " +
+                JSON.stringify(
+                    Object.fromEntries(
+                        Object.entries(vars).map(([k]) => [
+                            k,
+                            envGet(k as keyof typeof process.env),
+                        ]),
+                    ),
+                    null,
+                    2,
+                ) +
+                "\nExpected: " +
+                JSON.stringify(vars, null, 2),
         );
     }
 }
@@ -92,6 +91,7 @@ async function collectAndPrintMergedLogs(
             try {
                 const logs = await logsRes.json();
                 if (Array.isArray(logs.logs)) {
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
                     serverLogs = logs.logs.map((l: any) => ({
                         ts: typeof l.ts === "number" ? l.ts : Date.now(),
                         msg:
@@ -212,7 +212,7 @@ async function setupPages<N extends number>(
         thisPlayerHeartDisplay: page.locator("div.panel.rounded-lg").filter({
             has: page.locator("span > svg"),
         }),
-        exitButton: page.getByRole('button', { name: 'Exit' })
+        exitButton: page.getByRole("button", { name: "Exit" }),
     });
 
     const browserOptions = { baseURL };
@@ -262,7 +262,6 @@ async function hostCreateRoom(
     log: (message: string) => void,
     roomName = `E2E Room ${Date.now()}`,
     language: "en" | "ko" = "ko",
-    solo: boolean = false,
 ): Promise<{ roomId: string; roomName: string }> {
     log(`host: create & join room "${roomName}" with language ${language}`);
     await page.getByPlaceholder(/room name/i).fill(roomName);
@@ -317,11 +316,16 @@ async function waitForRoomPageReady(page: Page) {
 
     await joinButton.isVisible({ timeout: E2E_TIMEOUT });
     await joinButton.click();
-    
-    await expect.poll(
-        async () => await page.getByText(/Waiting for game to start.../i).isVisible({ timeout: E2E_TIMEOUT }),
-        {timeout: E2E_TIMEOUT}
-    ).toBeTruthy();
+
+    await expect
+        .poll(
+            async () =>
+                await page
+                    .getByText(/Waiting for game to start.../i)
+                    .isVisible({ timeout: E2E_TIMEOUT }),
+            { timeout: E2E_TIMEOUT },
+        )
+        .toBeTruthy();
 }
 
 async function joinRoomPage(
@@ -334,7 +338,7 @@ async function joinRoomPage(
     await waitForRoomPageReady(page);
 }
 
-async function waitForHostCanStart(hostPage: Page) {
+async function waitForHostCanStart(hostPage: Page, startGame = true) {
     const startButton = hostPage.getByRole("button", {
         name: gameStrings.startGame,
     });
@@ -343,6 +347,7 @@ async function waitForHostCanStart(hostPage: Page) {
             timeout: E2E_TIMEOUT,
         })
         .toBe(true);
+    if (!startGame) return;
     await startButton.click();
 }
 
@@ -363,13 +368,7 @@ async function navigateToGameStart(
         await enterNameAndOpenLobby(pages[i], `Player${i + 1}`, log);
     }
 
-    const { roomId } = await hostCreateRoom(
-        hostPage,
-        log,
-        undefined,
-        language,
-        solo,
-    );
+    const { roomId } = await hostCreateRoom(hostPage, log, undefined, language);
 
     for (const guestPage of guestPages) {
         await joinRoomPage(guestPage, roomId, log);
@@ -381,7 +380,7 @@ async function navigateToGameStart(
     //     await waitForRoomPageReady(hostPage);
     // }
 
-    await waitForHostCanStart(hostPage);
+    await waitForHostCanStart(hostPage, startGame);
 
     if (!startGame) {
         return;
@@ -401,14 +400,15 @@ async function navigateToGameStart(
     // }
     log("wait until at least one client can submit");
     await expect
-        .poll(
-            async () => {
-                for (const entry of dom) {
-                    if (await entry.submitButton.isEnabled({ timeout: E2E_TIMEOUT })) return true;
-                }
-                return false;
-            },
-        )
+        .poll(async () => {
+            for (const entry of dom) {
+                if (
+                    await entry.submitButton.isEnabled({ timeout: E2E_TIMEOUT })
+                )
+                    return true;
+            }
+            return false;
+        })
         .toBe(true);
 }
 
@@ -540,7 +540,7 @@ test(
             browser,
             2,
         );
-        const [pageA, pageB] = pages;
+        const [pageA] = pages;
 
         try {
             await navigateToGameStart(pages, dom, log);
@@ -614,7 +614,7 @@ test(
             browser,
             2,
         );
-        const [pageA, pageB] = pages;
+        const [] = pages;
 
         try {
             await navigateToGameStart(pages, dom, log);
@@ -1130,12 +1130,27 @@ test(
         try {
             await navigateToGameStart(pages, dom, log);
 
-            const ml0 = (await domA.matchLetterDisplay.textContent({ timeout: TIMEOUT }))!;
+            const ml0 = (await domA.matchLetterDisplay.textContent({
+                timeout: TIMEOUT,
+            }))!;
             if (!ml0) throw new E2ETestAssertionError("Match letter not found");
             log(`Initial match letter: "${ml0}"`);
 
             // Suffixes that avoid validateKoreanWord rejections (no "다" or "요" endings)
-            const SUFFIXES = ["가", "거", "고", "구", "그", "기", "너", "노", "누", "느", "니", "더"];
+            const SUFFIXES = [
+                "가",
+                "거",
+                "고",
+                "구",
+                "그",
+                "기",
+                "너",
+                "노",
+                "누",
+                "느",
+                "니",
+                "더",
+            ];
 
             for (let round = 0; round < 12; round++) {
                 const player = [domA, domB, domC, domD][round % 4];
@@ -1143,8 +1158,13 @@ test(
                 log(`round ${round}: ${name} submits`);
 
                 // Read fresh match letter from the current player's page
-                const ml = await player.matchLetterDisplay.textContent({ timeout: TIMEOUT });
-                if (!ml) throw new E2ETestAssertionError(`Match letter not found at round ${round}`);
+                const ml = await player.matchLetterDisplay.textContent({
+                    timeout: TIMEOUT,
+                });
+                if (!ml)
+                    throw new E2ETestAssertionError(
+                        `Match letter not found at round ${round}`,
+                    );
                 const word = ml + SUFFIXES[round];
                 log(`  word="${word}" ml="${ml}"`);
 
@@ -1182,36 +1202,55 @@ test(
     },
 );
 
+async function _errorHandle(
+    f: (...args: unknown[]) => unknown,
+    log: (msg: string) => void,
+    contexts: BrowserContext[],
+    clientLogs: LogEntry[],
+    request: APIRequestContext,
+) {
+    try {
+        f();
+    } catch (err) {
+        log(`TEST ERROR: ${err instanceof Error ? err.message : String(err)}`);
+        throw err;
+    } finally {
+        await testCleanUp(contexts, clientLogs, request, log);
+    }
+}
+
 test(roomFlowTestNames.customTest, async ({ browser, request }, testInfo) => {
-    if (envGet("CUSTOM_PLAYWRIGHT_RUNNER") !== "true") test.skip();
+    if (envGet("CUSTOM_PLAYWRIGHT_RUNNER") !== "true")
+        test.skip(true, "CUSTOM_PLAYWRIGHT_RUNNER not set to true");
     const { pages, contexts, clientLogs, log, dom } = await setupPages(
         browser,
-        4,
+        2,
     );
-    
+
     try {
         await navigateToGameStart(pages, dom, log, {
             language: "en",
-            solo: true,
+            solo: false,
+            startGame: false,
         });
 
-        const [domA, domB, domC] = dom;
+        const [host, domB] = dom;
+        const hostRoleText = host.page.getByText(gameStrings.hostRoleText);
+        const hostSwitchButton = host.page
+            .getByRole("listitem")
+            .first()
+            .locator("button");
 
-        await domB.exitButton.click();
+        await expect(hostRoleText).toContainText("playing", {
+            timeout: E2E_TIMEOUT,
+        });
 
-        await expect(domB.page.getByRole('button', { name: 'Yes' })).toBeVisible({timeout: E2E_TIMEOUT})
+        await hostSwitchButton.click();
 
-        await domB.page.getByRole('button', { name: 'Yes' }).click({timeout: E2E_TIMEOUT});
-
-        await domB.page.waitForURL("**/lobby", { timeout: E2E_TIMEOUT });
-
-        await expect(domA.page.getByText('Player2').locator('../..').getByText("left", {exact: false})).toBeVisible({timeout: E2E_TIMEOUT});        
-
-        await domA.page.waitForTimeout(E2E_TIMEOUT);
-
-        await expect(domA.page.getByText("Back to lobby")).not.toBeVisible({timeout: E2E_TIMEOUT})
-
-
+        await expect(hostRoleText).toContainText("spectating", {
+            timeout: E2E_TIMEOUT,
+        });
+        
     } catch (err) {
         log(`TEST ERROR: ${err instanceof Error ? err.message : String(err)}`);
         throw err;
@@ -1220,3 +1259,39 @@ test(roomFlowTestNames.customTest, async ({ browser, request }, testInfo) => {
     }
 });
 
+// test(roomFlowTestNames.customTest, async ({ browser, request }, testInfo) => {
+//     if (envGet("CUSTOM_PLAYWRIGHT_RUNNER") !== "true") test.skip(true, "CUSTOM_PLAYWRIGHT_RUNNER not set to true");
+//     const { pages, contexts, clientLogs, log, dom } = await setupPages(
+//         browser,
+//         4,
+//     );
+
+//     try {
+//         await navigateToGameStart(pages, dom, log, {
+//             language: "en",
+//             solo: true,
+//         });
+
+//         const [domA, domB, domC] = dom;
+
+//         await domB.exitButton.click();
+
+//         await expect(domB.page.getByRole('button', { name: 'Yes' })).toBeVisible({timeout: E2E_TIMEOUT})
+
+//         await domB.page.getByRole('button', { name: 'Yes' }).click({timeout: E2E_TIMEOUT});
+
+//         await domB.page.waitForURL("**/lobby", { timeout: E2E_TIMEOUT });
+
+//         await expect(domA.page.getByText('Player2').locator('../..').getByText("left", {exact: false})).toBeVisible({timeout: E2E_TIMEOUT});
+
+//         await domA.page.waitForTimeout(E2E_TIMEOUT);
+
+//         await expect(domA.page.getByText("Back to lobby")).not.toBeVisible({timeout: E2E_TIMEOUT})
+
+//     } catch (err) {
+//         log(`TEST ERROR: ${err instanceof Error ? err.message : String(err)}`);
+//         throw err;
+//     } finally {
+//         await testCleanUp(contexts, clientLogs, request, log);
+//     }
+// });

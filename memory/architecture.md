@@ -249,6 +249,7 @@ Full in-process mock of Supabase for offline development. Enabled via `MOCK_SUPA
 - API route handles spectate join/leave
 - Proxy allows spectator paths through site lock
 - `spectatorsBroadcast.ts` — Broadcasts spectator-related updates
+- `hostRoleService.ts` — Host↔Spectator role toggle: `handleHostToSpectator()` (demotes host to spectator) and `handleSpectatorToHost()` (promotes spectator to host)
 
 ## UI Components
 

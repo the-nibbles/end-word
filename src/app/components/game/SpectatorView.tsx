@@ -203,6 +203,7 @@ export default function SpectatorView({
         onRoomClosed,
         onTimerSync: (payload) => {
             logger.withMetadata(payload).debug("onTimerSync");
+            // eslint-disable-next-line react-hooks/purity
             lastServerRef.current = { at: Date.now(), remaining: payload.remaining };
             setTimerPaused(payload.paused);
         },
@@ -284,7 +285,7 @@ export default function SpectatorView({
         ? turnToPlayerIndex(emit.turn, emit.connectedPlayers)
         : 0;
     const serverTimeRemaining = emit.players[seat]?.timeRemaining;
-
+    // eslint-disable-next-line react-hooks/purity
     const lastServerRef = useRef({ at: Date.now(), remaining: emit.timerDuration });
     const [timerPaused, setTimerPaused] = useState(false);
 
@@ -301,6 +302,7 @@ export default function SpectatorView({
         return () => clearInterval(id);
     }, [emit.status]);
 
+    // eslint-disable-next-line react-hooks/purity
     const elapsed = isGamePlaying && !timerPaused ? (Date.now() - lastServerRef.current.at) / 1000 : 0;
     const displayedRemaining = Math.max(0, lastServerRef.current.remaining - elapsed);
     const timer = {

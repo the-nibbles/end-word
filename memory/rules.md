@@ -8,7 +8,7 @@ Hard constraints. No exceptions without explicit approval.
 
 `src/app/server/` contains server-only modules (env loading with `dotenv`, Supabase admin clients, `crypto.subtle`). Importing any into a `"use client"` component or `src/shared/` module either leaks secrets to the browser bundle or fails at runtime.
 
-**Server-only files**: `src/lib/site-lock.ts`, `src/app/server/game/roomService.ts`, `src/app/server/game/roomDb.ts`, `src/app/server/game/roomBroadcast.ts`, `src/app/server/env.ts`, `src/app/server/logging.ts`, `src/app/server/supabase/server.ts`, `src/app/server/supabase/admin.ts`, `src/app/server/supabase/middleware.ts`.
+**Server-only files**: `src/lib/site-lock.ts`, `src/app/server/game/roomService.ts`, `src/app/server/game/hostRoleService.ts`, `src/app/server/game/roomDb.ts`, `src/app/server/game/roomBroadcast.ts`, `src/app/server/env.ts`, `src/app/server/logging.ts`, `src/app/server/supabase/server.ts`, `src/app/server/supabase/admin.ts`, `src/app/server/supabase/middleware.ts`.
 
 **Shared values** that both sides need go in `src/shared/` (e.g. `src/shared/site-lock.ts`, `src/shared/consts.ts`, `src/shared/types.ts`).
 

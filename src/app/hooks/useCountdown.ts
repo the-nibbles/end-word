@@ -7,7 +7,7 @@ const L = "useCountdown";
 const logger = new LogLayer({
 	transport: new ConsoleTransport({
 		logger: console,
-		enabled: process.env.NODE_ENV !== "production",
+		enabled: false, //process.env.NODE_ENV !== "production",
 		appendObjectData: true
 	})
 }).withPrefix(L)

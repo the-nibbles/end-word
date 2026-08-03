@@ -90,6 +90,7 @@ const GameStateActions = {
 	updateConnectedPlayersCount,
 	replaceGameState, // TODO: remove/consider refactor
 	gameStateUpdateClient,
+	updateThisPlayer,
 
 	// ========================================
 	// ---
@@ -443,6 +444,7 @@ export function addPlayerToArray(
 export function removePlayer(
 	state: GameState,
 	player: Player,
+	keepSocket?: boolean,
 	currentState?: GameState
 ): GameState {
 	const playerId = player.seat;
@@ -457,7 +459,8 @@ export function removePlayer(
 	// TODO: Remove player from map!!
 	const playerUid = player.uid;
 	if (playerUid === undefined) throw new PlayerUidUndefinedError();
-	state.socketPlayerMap?.delete(playerUid);
+
+	if (keepSocket !== true) state.socketPlayerMap?.delete(playerUid);
 
 	const nextState = _postPlayerCountUpdateState(
 		{ ...state, players: updatedPlayers },
@@ -526,7 +529,8 @@ export function compactActivePlayers(state: GameState, currentState?: GameState)
 
 	const previousConnectedPlayers = countConnectedPlayers(state);
 	return _postPlayerCountUpdateState(
-		{ ...state, players, socketPlayerMap },
+		// { ...state, players, socketPlayerMap },
+		{ ...state, players },
 		previousConnectedPlayers
 	);
 }
@@ -577,6 +581,13 @@ export function gameStateUpdateClient(newState: GameStateEmit, currentState?: Ga
 		thisPlayer,
 		submitting: currentState.submitting,
 	};
+}
+
+export function updateThisPlayer(
+	state: GameState,
+	player: PlayerWithId
+): GameState {
+	return { ...state, thisPlayer: player };
 }
 
 // =============================================================================
@@ -667,7 +678,7 @@ export function isRequiredGameState(state: GameState): state is Required<GameSta
 }
 
 export function toGameStateEmit(state: GameState): GameStateEmit {
-	let { thisPlayer, socketPlayerMap, ...stateEmit } = state;
+	const { thisPlayer, socketPlayerMap, ...stateEmit } = state;
 	stateEmit.players = cloneServerPlayersToClientPlayers(stateEmit.players as ServerPlayers); // hacky
 	return stateEmit;
 }
@@ -722,8 +733,19 @@ export function toGameStateServer(state: GameState): GameStateServer {
  * @returns The seat number, or false if not found
  */
 export function socketToSeat(state: GameState, clientId: string): number | false {
-	const playerSeat = state.socketPlayerMap?.get(clientId);
-	return playerSeat !== undefined ? playerSeat : false;
+	console.debug(`[socketToSeat] Attempting to find seat for clientId: ${clientId}`);
+	if (!state.socketPlayerMap) {
+		console.debug("[socketToSeat] socketPlayerMap is undefined");
+		return false;
+	}
+	const playerSeat = state.socketPlayerMap.get(clientId);
+	if (playerSeat !== undefined) {
+		console.debug(`[socketToSeat] Found seat: ${playerSeat} for clientId: ${clientId}`);
+		return playerSeat;
+	} else {
+		console.debug(`[socketToSeat] No seat found for clientId: ${clientId}`);
+		return false;
+	}
 }
 
 /**
@@ -733,10 +755,20 @@ export function socketToSeat(state: GameState, clientId: string): number | false
  * @returns The player with ID, or null if not found
  */
 export function getPlayerByClientId(state: GameState, clientId: string): PlayerWithId | null {
+	console.debug(`[getPlayerByClientId] Looking for clientId: ${clientId}`);
 	const seat = socketToSeat(state, clientId);
-	if (seat === false) return null;
+	console.debug(`[getPlayerByClientId] socketToSeat result: ${JSON.stringify(seat)}`);
+	if (seat === false) {
+		console.debug(`[getPlayerByClientId] No seat found for clientId: ${clientId}`);
+		return null;
+	}
 	const player = state.players[seat];
-	if (!player || !("uid" in player) || !player.uid) return null;
+	console.debug(`[getPlayerByClientId] player at seat ${seat}: ${JSON.stringify(player)}`);
+	if (!player || !("uid" in player) || !player.uid) {
+		console.debug(`[getPlayerByClientId] No valid player found at seat: ${seat} for clientId: ${clientId}. Player: ${JSON.stringify(player)}`);
+		return null;
+	}
+	console.debug(`[getPlayerByClientId] Found player: ${JSON.stringify(player)}`);
 	return player as PlayerWithId;
 }
 
