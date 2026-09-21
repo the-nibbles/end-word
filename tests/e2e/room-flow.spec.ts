@@ -40,6 +40,12 @@ type DomEntry = {
     page: Page;
 };
 
+/**
+ * Validates env vars then throws on mismatch.
+ * A: reads each `vars` entry via `envGet`
+ * B: collects a message per mismatch mentioning the `testTitle`
+ * C: throws `TestEnvError` with actual vs expected JSON
+ */
 function assertEnvVarEquals(vars: Record<string, string>, testTitle: string) {
     const errors: string[] = [];
     for (const [varName, expectedValue] of Object.entries(vars)) {
@@ -69,10 +75,19 @@ function assertEnvVarEquals(vars: Record<string, string>, testTitle: string) {
     }
 }
 
+/**
+ * Sleeps then resolves.
+ * A: waits `seconds * 1000` ms via `setTimeout`
+ */
 async function pause(seconds: number) {
     await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 }
 
+/**
+ * Extracts the room id from the url.
+ * A: matches `/room/([^/?#]+)` against the `url`
+ * B: returns the captured id or throws `E2ETestAssertionError` for `/room/:id`
+ */
 function roomIdFromUrl(url: string): string {
     const match = url.match(/\/room\/([^/?#]+)/);
     if (!match)
@@ -80,6 +95,12 @@ function roomIdFromUrl(url: string): string {
     return match[1];
 }
 
+/**
+ * Fetches server logs then prints merged logs.
+ * A: GETs `/__test/server-logs` and expects `{ logs: { ts, msg }[] }`
+ * B: merges the `clientLogs` with the server logs sorted by `ts`
+ * C: prints the merged entries chronologically to the console
+ */
 async function collectAndPrintMergedLogs(
     clientLogs: LogEntry[],
     request: APIRequestContext,
@@ -152,6 +173,12 @@ async function collectAndPrintMergedLogs(
     }
 }
 
+/**
+ * Creates isolated pages then builds their locators.
+ * A: creates `count` contexts on `http://localhost:3000` with `1000x1000` viewports
+ * B: forwards each page console into the `clientLogs`
+ * C: maps each page to a `DomEntry` with the name, highlight, word, submit, match-letter, hearts, and exit locators
+ */
 async function setupPages<N extends number>(
     browser: Browser,
     count: N,
@@ -242,6 +269,12 @@ async function setupPages<N extends number>(
     };
 }
 
+/**
+ * Enters name on home then opens the lobby.
+ * A: goes to the root page `/`
+ * B: enters the `name` into the textbox
+ * C: clicks `go to lobby` and waits for the url to change to "/lobby"
+ */
 async function enterNameAndOpenLobby(
     page: Page,
     name: string,
@@ -257,6 +290,12 @@ async function enterNameAndOpenLobby(
     await page.waitForURL("**/lobby", { timeout: E2E_TIMEOUT });
 }
 
+/**
+ * Create a room, from the lobby page.
+ * A: fills the `room name` placeholder with the `roomName`
+ * B: clicks `english` or `korean` then clicks `create & join`
+ * C: waits for the url to change to `/room/` and parses the id from it
+ */
 async function hostCreateRoom(
     page: Page,
     log: (message: string) => void,
@@ -293,13 +332,12 @@ async function hostCreateRoom(
     return { roomId, roomName };
 }
 
-async function waitForSoloRoomPageReady(page: Page) {
-    await page.waitForURL("**/room/**", { timeout: E2E_TIMEOUT });
-    await expect(page.locator("input:not(:disabled)")).toHaveCount(1, {
-        timeout: E2E_TIMEOUT,
-    });
-}
-
+/**
+ * Waits for the room page then joins as player.
+ * A: waits for the url to change to `/room/` with no `could not join` and no `joining room` text
+ * B: clicks the `joinAsPlayer` button
+ * C: checks for the "Waiting for game to start" screen to appear
+ */
 async function waitForRoomPageReady(page: Page) {
     await page.waitForURL("**/room/**", { timeout: E2E_TIMEOUT });
 
@@ -309,7 +347,11 @@ async function waitForRoomPageReady(page: Page) {
     await expect(page.getByText(/joining room/i)).not.toBeVisible({
         timeout: E2E_TIMEOUT,
     });
-
+    await expect(page.getByText(/loading.../i)).not.toBeVisible({
+        timeout: E2E_TIMEOUT,
+    });
+    
+    
     const joinButton = page.getByRole("button", {
         name: gameStrings.joinAsPlayer,
     });
@@ -328,6 +370,11 @@ async function waitForRoomPageReady(page: Page) {
         .toBeTruthy();
 }
 
+/**
+ * Joins an existing room then waits until ready.
+ * A: goes to `/room/roomId`
+ * B: waits for the room page to accept the player via `waitForRoomPageReady`
+ */
 async function joinRoomPage(
     page: Page,
     roomId: string,
@@ -338,6 +385,12 @@ async function joinRoomPage(
     await waitForRoomPageReady(page);
 }
 
+/**
+ * Waits for the start button then optionally starts the game.
+ * A: polls for the `startGame` button to become visible
+ * B: returns early when `startGame` is false
+ * C: clicks the `startGame` button
+ */
 async function waitForHostCanStart(hostPage: Page, startGame = true) {
     const startButton = hostPage.getByRole("button", {
         name: gameStrings.startGame,
@@ -351,6 +404,12 @@ async function waitForHostCanStart(hostPage: Page, startGame = true) {
     await startButton.click();
 }
 
+/**
+ * Logs players in then drives them to game start.
+ * A: enters each page as `Player1..N` via `enterNameAndOpenLobby`
+ * B: creates the room via `hostCreateRoom`, joins the guests, then waits via `waitForHostCanStart`
+ * C: polls until a `submitButton` becomes enabled
+ */
 async function navigateToGameStart(
     pages: Page[],
     dom: DomEntry[],
@@ -412,6 +471,11 @@ async function navigateToGameStart(
         .toBe(true);
 }
 
+/**
+ * Asserts the end screen shows the winner.
+ * A: waits for the `Winner is:` text to become visible
+ * B: waits for the `.stat-value` containing the `winnerName` to become visible
+ */
 async function expectWinner(page: Page, winnerName: string) {
     await expect(page.getByText("Winner is:")).toBeVisible({
         timeout: E2E_TIMEOUT,
@@ -421,6 +485,11 @@ async function expectWinner(page: Page, winnerName: string) {
     ).toBeVisible({ timeout: E2E_TIMEOUT });
 }
 
+/**
+ * Closes contexts then prints merged logs.
+ * A: closes each context in `contexts`
+ * B: prints the `clientLogs` merged with server logs via `collectAndPrintMergedLogs`
+ */
 async function testCleanUp(
     contexts: BrowserContext[],
     clientLogs: LogEntry[],
@@ -442,7 +511,8 @@ test.beforeEach(async () => {
     if (
         envGet("MOCK_GET_RANDOM_WORD") != "true" ||
         envGet("MOCK_LOOKUP_WORD") != "true" ||
-        envGet("MOCK_WORD_VALIDATION_FAIL") == "true"
+        envGet("MOCK_WORD_VALIDATION_FAIL") == "true" ||
+        envGet("SITE_PASSWORD") == ""
     ) {
         console.warn(
             `[e2e WARNING] It is recommended to run e2e tests with MOCK_GET_RANDOM_WORD=true, MOCK_LOOKUP_WORD=true and MOCK_WORD_VALIDATION_FAIL!=true. Current: MOCK_GET_RANDOM_WORD=${envGet("MOCK_GET_RANDOM_WORD")}, MOCK_LOOKUP_WORD=${envGet("MOCK_LOOKUP_WORD")}, MOCK_WORD_VALIDATION_FAIL=${envGet("MOCK_WORD_VALIDATION_FAIL")}`,
@@ -472,13 +542,12 @@ test(
 
         try {
             await enterNameAndOpenLobby(pageA, "Foo", log);
-            const { roomId } = await hostCreateRoom(
+            void await hostCreateRoom(
                 pageA,
                 log,
                 `E2E Reset ${Date.now()}`,
             );
-            await waitForSoloRoomPageReady(pageA);
-            void roomId;
+            await waitForHostCanStart(pageA, false);
 
             log("hard reload with cleared site data");
             cdp = await pageA.context().newCDPSession(pageA);
@@ -490,9 +559,7 @@ test(
             });
             await cdp.send("Page.reload", { ignoreCache: true });
 
-            log(
-                "expect redirect to home after reload without persisted session",
-            );
+            log("expect redirect to home after reload without persisted session");
             await expect(pageA).not.toHaveURL(/\/room\//, {
                 timeout: E2E_TIMEOUT,
             });
@@ -580,6 +647,12 @@ test(
             testInfo.title,
         );
 
+        /**
+         * Reads the match letter then asserts the highlight value.
+         * A: reads the text of the `matchLetterDisplay`
+         * B: reads the value of the `highlightInputLocator`
+         * C: expects it to equal `decomposeSyllable(letter)[0]`
+         */
         async function assertHighlightValue(
             dom: { matchLetterDisplay: Locator },
             highlightInputLocator: Locator,
@@ -602,6 +675,11 @@ test(
             return highlightExpectValue;
         }
 
+        /**
+         * Picks a random Hangul syllable.
+         * A: picks a code between `U+AC00` and `U+D7A3`
+         * B: returns it via `String.fromCharCode`
+         */
         function randomHangulBlock() {
             // Hangul syllables range: U+AC00 (44032) to U+D7A3 (55203)
             const start = 0xac00;
@@ -1202,6 +1280,12 @@ test(
     },
 );
 
+/**
+ * Runs the fn then always cleans up.
+ * A: calls the `f`
+ * B: logs the `TEST ERROR` and rethrows on failure
+ * C: closes contexts and prints logs via `testCleanUp`
+ */
 async function _errorHandle(
     f: (...args: unknown[]) => unknown,
     log: (msg: string) => void,
