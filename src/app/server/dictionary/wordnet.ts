@@ -6,15 +6,15 @@ import type { Dictionary, DictionaryEntry, EntryDataEng } from "@/shared/types";
 import { normalizeEnglishWord } from "@/shared/utils";
 import { logger } from "@/app/server/logging";
 import words from "an-array-of-english-words";
-import type WordNet from "node-wordnet";
+import WordNet from "node-wordnet";
 import type { WordNetResult } from "node-wordnet";
+import wndb from "wndb-with-exceptions";
 
 const supplement = supplementData as Record<string, EntryDataEng[]>;
 
 function getWordNetDataDir(): string {
 	// Turbopack turns require.resolve("…/package.json") into a virtual path; use the
 	// package's own path export so node-wordnet reads real dict files on disk.
-	const wndb = require("wndb-with-exceptions") as { path: string };
 	return wndb.path;
 }
 
@@ -46,8 +46,7 @@ export class WordNetDictionary implements Dictionary {
 
 	private getWordNet(): WordNet {
 		if (!this.wordnet) {
-			const WordNetCtor = require("node-wordnet") as typeof WordNet;
-			this.wordnet = new WordNetCtor({ dataDir: getWordNetDataDir() });
+			this.wordnet = new WordNet({ dataDir: getWordNetDataDir() });
 		}
 		return this.wordnet;
 	}

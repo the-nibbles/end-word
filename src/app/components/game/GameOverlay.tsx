@@ -1,32 +1,33 @@
 "use client";
 
-import { JSX, useCallback, useEffect, useState } from "react";
-import { ClientPlayers, GameStatus, Player, PlayerWithId } from "@/shared/types";
-import { getWinnerPlayer } from "@/shared/utils";
+import { Files, isLoggingEnabled } from "@/lib/client/logging-manager";
 import { gameStrings } from "@/lib/client/ui/game-strings";
+import { GameStatus, Player, PlayersArray } from "@/shared/types";
+import { getWinnerPlayer } from "@/shared/utils";
 import { ConsoleTransport, LogLayer } from 'loglayer';
+import { JSX, useCallback, useState } from "react";
 
-const L = "GameOverlay";
+const L: Files = "GameOverlay";
 const logger = new LogLayer({
 	transport: new ConsoleTransport({
 		logger: console,
-		enabled: false, //process.env.NODE_ENV !== "production",
+		enabled: isLoggingEnabled(L),
 		appendObjectData: true
 	})
 }).withPrefix(L);
 
 interface GameOverlayProps {
 	status: GameStatus;
-    players: ClientPlayers;
+    players: PlayersArray;
 	connectedPlayers: number;
 	isHost?: boolean;
-	host?: PlayerWithId;
+	host?: Player;
 	onStartGame?: () => void;
 	onBackToLobby?: () => void;
 	isStartingGame?: boolean;
 	isLeavingLobby?: boolean;
 	roomId?: string;
-	onRoleToggle?: (targetRole: "player" | "spectator", player?: PlayerWithId) => void;
+	onRoleToggle?: (targetRole: "player" | "spectator", player?: Player) => void;
 }
 
 export default function GameOverlay({
@@ -50,7 +51,7 @@ export default function GameOverlay({
 	const [toggleError, setToggleError] = useState<string | null>(null);
 
     logger.info(`host: ${JSON.stringify(host)}`);
-	
+
 	const handleCopyLink = useCallback(() => {
 		if (inviteUrl) {
 			navigator.clipboard.writeText(inviteUrl).then(() => {

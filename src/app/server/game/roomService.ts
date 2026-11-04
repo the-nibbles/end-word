@@ -16,26 +16,25 @@ import {
 } from "@/app/server/game/roomDb";
 import { handlePlayerDeath } from "@/app/server/game/playerExitService";
 import { resolveGameStatus } from "@/shared/gameStatus";
-import type { RoomListItem, RoomRow } from "@/shared/roomTypes";
+import type { RoomListItem, RoomRow } from "@/shared/typesRoom";
 import {
 	addPlayer,
 	getPlayerByClientId,
 	progressNextTurn,
 	setTimerForPlayer,
-	toGameStateEmit
 } from "@/shared/GameState";
 import { normalizeEnglishWord, randomUUID } from "@/shared/utils";
 import { DEFAULT_HEALTH, ENGLISH_MIN_WORD_LENGTH } from "@/shared/consts";
-import type { GameLanguage, GameState, GameStateEmit, PlayerWithId, SubmitResult } from "@/shared/types";
+import type { GameLanguage, GameState, Player, SubmitResult } from "@/shared/types";
 import { isWordAlreadyUsed } from "@/shared/usedWords";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/app/server/logging";
 
 export type JoinResult =
-	| { success: true; roomId: string; gameState: GameStateEmit; player: PlayerWithId }
+	| { success: true; roomId: string; gameState: GameState; player: Player }
 	| { success: false; reason: string };
 
-function findPlayerByUserId(state: GameState, userId: string): PlayerWithId | null {
+function findPlayerByUserId(state: GameState, userId: string): Player | null {
 	const fromMap = getPlayerByClientId(state, userId);
 	if (fromMap) return fromMap;
 
@@ -43,7 +42,7 @@ function findPlayerByUserId(state: GameState, userId: string): PlayerWithId | nu
 		(p) => p != null && "uid" in p && p.uid === userId
 	);
 	if (!fromArray || !("uid" in fromArray) || !fromArray.uid) return null;
-	return fromArray as PlayerWithId;
+	return fromArray as Player;
 }
 
 export async function createRoom(
@@ -122,7 +121,7 @@ export async function joinRoom(
 		return {
 			success: true,
 			roomId,
-			gameState: toGameStateEmit(state),
+			gameState: state,
 			player: existing,
 		};
 	}
@@ -137,7 +136,7 @@ export async function joinRoom(
 		return { success: false, reason: "Room is full" };
 	}
 
-	const player: PlayerWithId = {
+	const player: Player = {
 		uid: userId,
 		name: displayName,
 		lastWord: "",
@@ -153,7 +152,7 @@ export async function joinRoom(
 	}
 
 	state.socketPlayerMap?.set(userId, joined.seat);
-	const joinedEmit = toGameStateEmit(state);
+	const joinedEmit = state;
 	await persistRoomState(admin, roomId, state);
 	await broadcastRoomGameState(admin, roomId, joinedEmit);
 
@@ -181,7 +180,7 @@ export async function startGame(
 	admin: SupabaseClient,
 	roomId: string,
 	hostUserId: string
-): Promise<{ success: boolean; reason?: string; gameState?: GameStateEmit }> {
+): Promise<{ success: boolean; reason?: string; gameState?: GameState }> {
 	const row = await fetchRoom(admin, roomId);
 	if (!row) {
 		logger.info("roomService", "startGame room not found", { roomId });
@@ -196,19 +195,32 @@ export async function startGame(
 
 	if (state.status === "playing") {
 		logger.info("roomService", "startGame already playing", { roomId });
-		const emit = toGameStateEmit(state);
+		const emit = state;
 		await broadcastRoomGameState(admin, roomId, emit);
 		return { success: true, gameState: emit };
 	}
 
 	state = { ...state, status: resolveGameStatus(state.status, { type: "GAME_STARTED" }) };
-	const startedEmit = toGameStateEmit(state);
+	const startedEmit = state;
 	await persistRoomState(admin, roomId, state);
 	await broadcastRoomGameState(admin, roomId, startedEmit);
 	logger.info("roomService", "startGame success", { roomId });
 	return { success: true, gameState: startedEmit };
 }
 
+/**
+ * Validates the word, advances the turn, then persists and broadcasts.
+ *
+ * A: validates: room is playing + player is seated + submitted word is unused
+ *    (failures go to handlePlayerDeath).
+ * 
+ * B: runs `progressNextTurn`
+ * 
+ * C: updates game state in supabase with `persistRoomState` and broadcasts
+ *    the definition and the new gameState using:
+ *      - `broadcastRoomGameState`
+ *      - `broadcastRoomWordDefinition`
+ */
 export async function submitWord(
 	admin: SupabaseClient,
 	roomId: string,
@@ -231,7 +243,10 @@ export async function submitWord(
 		return { success: false, reason: "Game is not in progress" };
 	}
 
-	const player = getPlayerByClientId(state, userId);
+	// TODO: this function eventualyl queries socketPlayerMap
+	//       is even necessary?
+	// const player = getPlayerByClientId(state, userId);
+    const player = state.players.find(p => p?.uid == userId);
 	if (!player || player.seat === undefined) {
 		logger.info("roomService", "submitWord player not in room", { roomId, userId });
 		return { success: false, reason: "Player not in room" };
@@ -280,14 +295,13 @@ export async function submitWord(
 			: state;
 	const nextState = progressNextTurn(stateWithTimer, block, word);
 	await persistRoomState(admin, roomId, nextState);
-
-	const emit = toGameStateEmit(nextState);
 	await broadcastRoomWordDefinition(admin, roomId, definition);
-
+    await broadcastRoomGameState(admin, roomId, nextState);
+	
 	logger.info("roomService", "submitWord success", { roomId, userId, word });
 	return {
 		success: true,
-		gameState: emit,
+		gameState: nextState,
 		definition,
 	};
 }
@@ -299,4 +313,3 @@ export type { TimerExpiryResult } from "@/app/server/game/playerExitService";
 
 export { listPublicRooms } from "@/app/server/game/roomDb";
 export type { RoomListItem };
-

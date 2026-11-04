@@ -8,12 +8,13 @@ import type { MatchLetter } from "@/shared/types";
 import { useCallback } from "react";
 import { ConsoleTransport, LogLayer } from 'loglayer';
 import "./game-v2.css";
+import { Files, isLoggingEnabled } from "@/lib/client/logging-manager";
 
-const L = "InputSection";
+const L: Files = "InputSection";
 const logger = new LogLayer({
 	transport: new ConsoleTransport({
 		logger: console,
-		enabled: process.env.NODE_ENV !== "production",
+		enabled: isLoggingEnabled(L),
 		appendObjectData: true
 	})
 }).withPrefix(L)

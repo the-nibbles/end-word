@@ -5,7 +5,7 @@ import { MAX_PLAYERS } from "@/shared/consts";
 import { useUserStore } from "@/app/store/userStore";
 import { buildLoginUrl } from "@/lib/client/ui/return-to";
 import { createRoomApi, fetchLobbyRooms, joinRoomApi } from "@/lib/client/api/room";
-import type { RoomListItem } from "@/shared/roomTypes";
+import type { RoomListItem } from "@/shared/typesRoom";
 import type { GameLanguage } from "@/shared/types";
 import { DEFAULT_TIMER_DURATION } from "@/shared/consts";
 import BusyOverlay from "@/app/components/game/BusyOverlay";

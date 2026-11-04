@@ -25,7 +25,7 @@ describe("mock supabase", () => {
     });
 
     const channel = `room:${room.roomid}`;
-    const unsubscribe = getRealtimeHub().subscribeSse(channel, (ev) => events.push(ev));
+    const sub = getRealtimeHub().subscribeSse(channel, (ev) => events.push(ev));
 
     const hostJoin = await joinRoom(admin, room.roomid, hostId, "Host");
     expect(hostJoin.success).toBe(true);
@@ -42,10 +42,14 @@ describe("mock supabase", () => {
     const playing = await fetchRoom(admin, room.roomid);
     expect(playing?.status).toBe("playing");
 
-    expect(events.some((e) => (e as { type?: string }).type === "postgres_changes")).toBe(
-      true
-    );
+    expect(
+      events.some(
+        (e) =>
+          (e as { type?: string }).type === "broadcast" &&
+          (e as { event?: string }).event === "gameStateUpdate"
+      )
+    ).toBe(true);
 
-    unsubscribe();
+    sub.unsubscribe();
   });
 });

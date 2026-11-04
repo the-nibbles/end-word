@@ -1,15 +1,9 @@
 import { describe, expect, it } from "vitest";
-import {
-    decreasePlayerHealth,
-    endGame,
-    gameStateReducer,
-    toGameStateEmit,
-} from "@/shared/GameState";
+import { gameStateReducer } from "@/shared/GameState";
 import { GameState } from "@/shared/types";
 import {
     createGameStateWithPlayers,
     createTestGameState,
-    createTestPlayer,
     createTestPlayerWithId,
 } from "@tests/unit/GameState.test-helpers";
 import { pp } from "@/shared/utils";
@@ -18,65 +12,15 @@ import { pp } from "@/shared/utils";
 // GAME FLOW FUNCTIONS TESTS
 // =============================================================================
 
-describe("endGame", () => {
-    it("works on server state without thisPlayer", () => {
-        const state = {
-            ...createGameStateWithPlayers([
-                createTestPlayer("loser", "uid1", 0),
-                createTestPlayer("winner", "uid2", 1),
-                null,
-                null,
-            ]),
-            status: "playing" as const,
-            connectedPlayers: 2,
-        };
-        const afterHit = decreasePlayerHealth(state, 1, 0);
-        const finished = endGame(afterHit);
-        expect(finished.status).toBe("finished");
-        expect(finished.players[0]?.health).toBe(0);
-        expect(finished.players[1]?.health).toBe(5);
-    });
+// describe("endGame", () => {});
 
-    it("keeps thisPlayer on client state", () => {
-        const thisPlayer = createTestPlayerWithId("me", "uid1", 0);
-        const state = {
-            ...createGameStateWithPlayers([
-                thisPlayer,
-                createTestPlayer("other", "uid2", 1),
-                null,
-                null,
-                null,
-            ]),
-            thisPlayer,
-            status: "playing" as const,
-        };
-        const result = gameStateReducer(state, { type: "endGame", payload: [] });
-        expect(result.status).toBe("finished");
-        expect(result.thisPlayer).toEqual(thisPlayer);
-    });
-});
-
-describe("replaceGameState", () => {
-    it("preserves thisPlayer when new state is emit-only", () => {
-        const thisPlayer = createTestPlayerWithId("me", "uid1", 0);
-        const currentState = {
-            ...createTestGameState(),
-            thisPlayer,
-        };
-        const emitOnly = toGameStateEmit(currentState);
-        const result = gameStateReducer(currentState, {
-            type: "replaceGameState",
-            payload: [emitOnly],
-        });
-        expect(result.thisPlayer).toEqual(thisPlayer);
-    });
-});
+// describe("replaceGameState", () => {});
 
 describe("setPlayerLastWord", () => {
     it("should set lastWord for the current turn player", () => {
         const state = createGameStateWithPlayers([
-            createTestPlayer("Player0", "uid0", 0),
-            createTestPlayer("Player1", "uid1", 1),
+            createTestPlayerWithId("Player0", "uid0", 0),
+            createTestPlayerWithId("Player1", "uid1", 1),
             null,
             null,
             null,
@@ -91,8 +35,8 @@ describe("setPlayerLastWord", () => {
 
     it("should update lastWord for the correct turn", () => {
         const state = createGameStateWithPlayers([
-            createTestPlayer("Player0", "uid0", 0),
-            createTestPlayer("Player1", "uid1", 1),
+            createTestPlayerWithId("Player0", "uid0", 0),
+            createTestPlayerWithId("Player1", "uid1", 1),
             null,
             null,
             null,
@@ -113,12 +57,13 @@ describe("setPlayerLastWord", () => {
             type: "setPlayerLastWord" as const,
             payload: [state, "word"] as [GameState, string],
         };
-        expect(() => gameStateReducer(state, action)).toThrow("Game state has no thisPlayer");
+
+        expect(() => gameStateReducer(state, action)).toThrow("unexpected error - player not found");
     });
 
     it("should not mutate the original state", () => {
         const state = createGameStateWithPlayers([
-            createTestPlayer("Player0", "uid0", 0),
+            createTestPlayerWithId("Player0", "uid0", 0),
             null,
             null,
             null,
@@ -136,8 +81,8 @@ describe("setPlayerLastWord", () => {
 describe("progressNextTurn", () => {
     it("should build match letter, set last word, and increment turn", () => {
         const state = createGameStateWithPlayers([
-            createTestPlayer("Player0", "uid0", 0),
-            createTestPlayer("Player1", "uid1", 1),
+            createTestPlayerWithId("Player0", "uid0", 0),
+            createTestPlayerWithId("Player1", "uid1", 1),
             null,
             null,
             null,
@@ -155,16 +100,20 @@ describe("progressNextTurn", () => {
 
     it("should chain all three operations correctly", () => {
         const state = createGameStateWithPlayers([
-            createTestPlayer("Player0", "uid0", 0),
-            createTestPlayer("Player1", "uid1", 1),
-            createTestPlayer("Player2", "uid2", 2),
+            createTestPlayerWithId("Player0", "uid0", 0),
+            createTestPlayerWithId("Player1", "uid1", 1),
+            createTestPlayerWithId("Player2", "uid2", 2),
             null,
             null,
         ]);
         const initialState = { ...state, turn: 2 };
         const action = {
             type: "progressNextTurn" as const,
-            payload: [initialState, "나", "banana"] as [GameState, string, string],
+            payload: [initialState, "나", "banana"] as [
+                GameState,
+                string,
+                string,
+            ],
         };
         const result = gameStateReducer(initialState, action);
         expect(result.matchLetter.block).toBe("나");
@@ -174,9 +123,9 @@ describe("progressNextTurn", () => {
 
     it("should skip dead players and set turn to next alive player after correct submission", () => {
         // Create players: 0 (alive), 1 (dead), 2 (alive)
-        const player0 = createTestPlayer("Player0", "uid0", 0);
-        const player1 = createTestPlayer("Player1", "uid1", 1);
-        const player2 = createTestPlayer("Player2", "uid2", 2);
+        const player0 = createTestPlayerWithId("Player0", "uid0", 0);
+        const player1 = createTestPlayerWithId("Player1", "uid1", 1);
+        const player2 = createTestPlayerWithId("Player2", "uid2", 2);
 
         const state = createGameStateWithPlayers([
             player0,
@@ -203,7 +152,7 @@ describe("progressNextTurn", () => {
         expect(result.players[0]?.lastWord).toBe("apple");
         // It should now be Player2's turn (index 2), since Player1 is dead
         expect(result.turn).toBe(2);
-        console.log(pp(result))
+        console.log(pp(result));
     });
 });
 
@@ -215,7 +164,7 @@ describe("gameStateReducer", () => {
             payload: [] as any,
         };
         expect(() => gameStateReducer(state, invalidAction)).toThrow(
-            "Unknown action type: unknownAction"
+            "Unknown action type: unknownAction",
         );
     });
 

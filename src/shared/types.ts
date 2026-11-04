@@ -1,8 +1,7 @@
-import { DefaultEventsMap, Socket } from "socket.io";
-import { Socket as SocketClient } from "socket.io-client";
-import { DEFAULT_HEALTH, MAX_PLAYERS } from "@/shared/consts";
+import { DEFAULT_HEALTH } from "@/shared/consts";
 import { SocketEventName } from "@/shared/socketEvents";
-import { isObject } from "@/shared/utils";
+import { Socket } from "socket.io";
+import { Socket as SocketClient } from "socket.io-client";
 
 /* --------------------------------------------------
  * Utility Types
@@ -44,7 +43,8 @@ export type Spectator = {
  * -------------------------------------------------- */
 
 export type Player = {
-	uid?: string;
+    uid: string;
+	// uid?: string;
 	seat?: number
 	name: string;
 	lastWord: string;
@@ -52,22 +52,25 @@ export type Player = {
 	timeRemaining?: number;
 	/** Set when the player leaves mid-game; seat stays occupied for the roster. */
 	left?: boolean;
+	/** One-way commitment of `uid`; client-side only, lets a player find itself in an emit. */
+	selfId?: string;
 };
 
-export type PlayerWithId = Player & Required<Pick<Player, "uid">>;
-export type PlayerWithoutId = Omit<Player, "uid">;
+// export type PlayerWithId = Player & Required<Pick<Player, "uid">>;
+// export type PlayerWithoutId = Omit<Player, "uid">;
 
-export type ClientPlayers = FixedLengthArray<PlayerWithId | PlayerWithoutId | null, typeof MAX_PLAYERS>;
-export type ServerPlayers = FixedLengthArray<PlayerWithId | null, typeof MAX_PLAYERS>;
-export type PlayersArray = ClientPlayers | ServerPlayers;
+// export type ClientPlayers = FixedLengthArray<PlayerWithId | PlayerWithoutId | null, typeof MAX_PLAYERS>;
+// export type ServerPlayers = FixedLengthArray<PlayerWithId | null, typeof MAX_PLAYERS>;
+// export type PlayersArray = ClientPlayers | ServerPlayers;
+export type PlayersArray = (Player | null)[];
 
-export function isPlayerWithId(value: unknown): value is PlayerWithId {
-	return isObject(value) && typeof value.uid === "string";
-}
+// export function isPlayerWithId(value: unknown): value is PlayerWithId {
+// 	return isObject(value) && typeof value.uid === "string";
+// }
 
-export function isPlayerWithoutId(value: unknown): value is PlayerWithoutId {
-	return isObject(value) && value.uid === undefined;
-}
+// export function isPlayerWithoutId(value: unknown): value is PlayerWithoutId {
+// 	return isObject(value) && value.uid === undefined;
+// }
 
 /* --------------------------------------------------
  * Socket Event Types
@@ -80,22 +83,22 @@ export type SharedSocketEvents = {
 // Acknowledgement function types
 export type AckGetPlayerCount = (count: number) => void;
 export type AckRegisterPlayerResponse =
-	| { success: true; gameState: GameStateEmit, player: PlayerWithId }
+	| { success: true; gameState: Player, player: Player }
 	| { success: false; reason: string };
 
 export type AckRegisterPlayer = (response: AckRegisterPlayerResponse) => void;
 export type AckUnregisterPlayer = (response: { success: boolean }) => void;
-export type AckIsReturningPlayer = (response: { found: boolean; player?: PlayerWithId }) => void;
+export type AckIsReturningPlayer = (response: { found: boolean; player?: Player }) => void;
 export type AckSubmitWordResponseParams =
-	| { success: true; gameState: GameStateEmit }
-	| { success: false; reason: string; gameState?: GameStateEmit };
+	| { success: true; gameState: Player }
+	| { success: false; reason: string; gameState?: Player };
 export type AckSubmitWordResponse = (response: AckSubmitWordResponseParams) => void;
-export type AckRequestFullState = (gameState: GameStateEmit) => void;
+export type AckRequestFullState = (gameState: Player) => void;
 
 export type ClientToServerEvents = SharedSocketEvents & {
 	getPlayerCount: (ack: AckGetPlayerCount) => void;
-	registerPlayer: (playerProfile: PlayerWithId, ack: AckRegisterPlayer) => void;
-	unregisterPlayer: (playerProfile: PlayerWithId, ack: AckUnregisterPlayer) => void; // maybe this can be just the id?
+	registerPlayer: (playerProfile: Player, ack: AckRegisterPlayer) => void;
+	unregisterPlayer: (playerProfile: Player, ack: AckUnregisterPlayer) => void; // maybe this can be just the id?
 	isReturningPlayer: (clientId: string, ack: AckIsReturningPlayer) => void;
 	submitWord: (word: string, ack: AckSubmitWordResponse) => void;
 	requestFullState: (ack: AckRequestFullState) => void;
@@ -104,7 +107,7 @@ export type ClientToServerEvents = SharedSocketEvents & {
 
 
 export type ServerToClientEvents = SharedSocketEvents & {
-	gameStateUpdate: (gameState: GameStateEmit) => void;
+	gameStateUpdate: (gameState: GameState) => void;
 	wordDefinition: (definition: DictionaryEntry) => void;
 };
 
@@ -148,7 +151,8 @@ export type MatchLetter = {
 export type GameLanguage = "en" | "ko";
 
 export type GameState = {
-	thisPlayer?: PlayerWithId,
+    // thisPlayer?: PlayerWithId,
+	// thisPlayer?: Player,
 	matchLetter: MatchLetter,
 	status: GameStatus,
 	players: PlayersArray,
@@ -158,21 +162,25 @@ export type GameState = {
 	usedWords: string[],
 	language?: GameLanguage,
 	timerDuration: number,
-	socketPlayerMap?: Map<string, number>,
+    socketPlayerMap?: Map<string, number>,
+	submitting?: boolean
 }
 
-export type GameStateEmit = (
-	Omit<GameState, "thisPlayer" | "socketPlayerMap">
-	& { players: ClientPlayers }
-);
-export type GameStateServer = Omit<GameState, "thisPlayer"> & Required<Pick<GameState, "socketPlayerMap">>;
-export type GameStateClient = (
-	Omit<GameState, "socketPlayerMap">
-	& {
-		thisPlayer: PlayerWithId,
-		submitting?: boolean,
-	}
-)
+// export type GameStateEmit = (
+// 	Omit<GameState, "thisPlayer" | "socketPlayerMap">
+// 	& { players: ClientPlayers }
+// );
+// export type GameStateServer = (
+// 	Omit<GameState, "thisPlayer">
+// 	& Required<Pick<GameState, "socketPlayerMap">>
+// );
+// export type GameStateClient = (
+// 	Omit<GameState, "socketPlayerMap">
+// 	& {
+// 		thisPlayer: PlayerWithId,
+// 		submitting?: boolean,
+// 	}
+// )
 
 export type GameStateFrozen = Readonly<GameState>;
 // export type GameStateFrozen = Readonly<GameState<PlayersArray>>
@@ -203,6 +211,10 @@ export type Dictionary = {
 	randomWord: () => Promise<string>;
 }
 
+// export type SubmitResult =
+// 	| { success: true; gameState: GameStateEmit; definition: DictionaryEntry }
+// 	| { success: false; reason: string; gameState?: GameStateEmit };
+
 export type SubmitResult =
-	| { success: true; gameState: GameStateEmit; definition: DictionaryEntry }
-	| { success: false; reason: string; gameState?: GameStateEmit };
+	| { success: true; gameState: GameState; definition: DictionaryEntry }
+    | { success: false; gameState?: GameState; reason: string; };

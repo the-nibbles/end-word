@@ -1,4 +1,4 @@
-import type { RoomListItem, RoomRow } from "@/shared/roomTypes";
+import type { RoomListItem, RoomRow } from "@/shared/typesRoom";
 import type { GameStatus } from "@/shared/types";
 import { getMockRoomStore } from "@/app/server/supabase/mock/store";
 

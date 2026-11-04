@@ -20,7 +20,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 					<ThemeToggle />
 				</div>
 			)}
-			<div className={`w-full flex flex-col items-center ${showNav && !onRoom ? "pt-12 sm:pt-14" : showNav && onRoom ? "sm:pt-12 sm:pt-14" : ""}`}>
+			<div className={`w-full flex flex-col items-center ${showNav && !onRoom ? "pt-12 sm:pt-16" : showNav && onRoom ? "sm:pt-16" : ""}`}>
 				{children}
 			</div>
 		</>

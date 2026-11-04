@@ -16,7 +16,7 @@ export async function validateWord(
 		}
 		const entry = await dictionary.lookup(normalized);
 		if (entry) {
-			let last = entry.data.at(-1);
+			const last = entry.data.at(-1);
 			if (!last) {
 				throw new Error("Last definition not found");
 			}

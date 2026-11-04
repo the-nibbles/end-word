@@ -1,10 +1,7 @@
 "use client";
 
-import type { RoomRow } from "@/shared/roomTypes";
-import type { GameStateEmit } from "@/shared/types";
 import type { RoomPresenceMeta } from "@/app/server/supabase/mock/realtimeHub";
 
-type PostgresHandler = (payload: { new: RoomRow; old?: Partial<RoomRow> }) => void;
 type BroadcastHandler<T = unknown> = (payload: { payload: T }) => void;
 type PresenceSyncHandler = () => void;
 type PresenceLeaveHandler = (payload: { leftPresences: RoomPresenceMeta[] }) => void;
@@ -17,7 +14,6 @@ type ChannelSendMessage = {
 };
 
 export class MockRealtimeChannel {
-  private postgresHandlers: PostgresHandler[] = [];
   private broadcastHandlers = new Map<string, BroadcastHandler[]>();
   private presenceSyncHandlers: PresenceSyncHandler[] = [];
   private presenceLeaveHandlers: PresenceLeaveHandler[] = [];
@@ -33,16 +29,6 @@ export class MockRealtimeChannel {
   ) {}
 
   on(
-    event: "postgres_changes",
-    filter: {
-      event: string;
-      schema: string;
-      table: string;
-      filter?: string;
-    },
-    callback: PostgresHandler
-  ): this;
-  on(
     event: "broadcast",
     filter: { event: string },
     callback: BroadcastHandler
@@ -53,10 +39,6 @@ export class MockRealtimeChannel {
     callback: PresenceSyncHandler | PresenceLeaveHandler
   ): this;
   on(event: string, filter: unknown, callback: unknown): this {
-    if (event === "postgres_changes") {
-      this.postgresHandlers.push(callback as PostgresHandler);
-      return this;
-    }
     if (event === "broadcast") {
       const broadcastEvent = (filter as { event: string }).event;
       const list = this.broadcastHandlers.get(broadcastEvent) ?? [];
@@ -126,7 +108,7 @@ export class MockRealtimeChannel {
         type: string;
         event?: string;
         ref?: string;
-        payload?: { new: RoomRow; old?: Partial<RoomRow> } | GameStateEmit;
+        payload?: unknown;
         leftPresences?: RoomPresenceMeta[];
       };
       try {
@@ -141,11 +123,6 @@ export class MockRealtimeChannel {
           this.presenceRef = msg.ref;
         }
         callback?.("SUBSCRIBED");
-        return;
-      }
-
-      if (msg.type === "postgres_changes" && msg.payload && "new" in msg.payload) {
-        for (const handler of this.postgresHandlers) handler(msg.payload);
         return;
       }
 

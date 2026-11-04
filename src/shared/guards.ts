@@ -1,100 +1,82 @@
-import { AssertionError } from "assert";
-import { GameStateHasNoThisPlayerError } from "@/shared/errors";
-import { BoolMap, DictionaryEntry, DictionaryResponse, GameState, GameStateClient, GameStateFrozen, GameStateServer, Player, PlayerWithId, PlayerWithoutId } from "@/shared/types";
+import { BoolMap, DictionaryEntry, DictionaryResponse } from "@/shared/types";
 
 /* --------------------------------------------------
  * Internal Helper Functions
  * -------------------------------------------------- */
 
-function hasPlayerId(player: Player): boolean {
-    return player.uid !== undefined;
-}
-
-function satisfiesPlayerWithoutId(player: PlayerWithoutId): boolean {
-    const requiredFields: (keyof Required<PlayerWithoutId>)[] = ["lastWord", "name", "seat"];
-    
-    for (const field of requiredFields) {
-        if (player[field] === undefined) {
-            return false;
-        }
-    }
-    
-    return true;
-}
-
 /* --------------------------------------------------
  * Player Type Guards & Assertions
  * -------------------------------------------------- */
 
-export function assertIsPlayerWithId(player: Player): asserts player is PlayerWithId {
-    if (!hasPlayerId(player)) {
-        throw new AssertionError({ message: "Player is expected to be PlayerWithId" });
-    }
-}
+// export function assertIsPlayerWithId(player: Player): asserts player is PlayerWithId {
+//     if (!hasPlayerId(player)) {
+//         throw new AssertionError({ message: "Player is expected to be PlayerWithId" });
+//     }
+// }
 
-export function assertIsPlayerWithoutId(player: Player): asserts player is PlayerWithoutId {
-    if (hasPlayerId(player)) {
-        throw new AssertionError({ message: "Player is expected to be PlayerWithoutId" });
-    }
-}
+// export function assertIsPlayerWithoutId(player: Player): asserts player is PlayerWithoutId {
+//     if (hasPlayerId(player)) {
+//         throw new AssertionError({ message: "Player is expected to be PlayerWithoutId" });
+//     }
+// }
 
-export function assertIsRequiredPlayerWithId(player: Player): asserts player is Required<PlayerWithId> {
-    assertIsPlayerWithId(player);
-    if (!hasPlayerId(player)) {
-        throw new AssertionError({ 
-            message: `Player is expected to be concrete, missing uid: ${JSON.stringify(player)}` 
-        });
-    }
-}
+// export function assertIsRequiredPlayerWithId(player: Player): asserts player is Required<PlayerWithId> {
+//     assertIsPlayerWithId(player);
+//     if (!hasPlayerId(player)) {
+//         throw new AssertionError({ 
+//             message: `Player is expected to be concrete, missing uid: ${JSON.stringify(player)}` 
+//         });
+//     }
+// }
 
-export function assertIsRequiredPlayerWithoutId(player: PlayerWithoutId): asserts player is Required<PlayerWithoutId> {
-    assertIsPlayerWithoutId(player);
-    if (!satisfiesPlayerWithoutId(player)) {
-        throw new AssertionError({ 
-            message: `Player is expected to be concrete, missing some values: ${JSON.stringify(player)}` 
-        });
-    }
-}
+// export function assertIsRequiredPlayerWithoutId(player: PlayerWithoutId): asserts player is Required<PlayerWithoutId> {
+//     assertIsPlayerWithoutId(player);
+//     if (!satisfiesPlayerWithoutId(player)) {
+//         throw new AssertionError({ 
+//             message: `Player is expected to be concrete, missing some values: ${JSON.stringify(player)}` 
+//         });
+//     }
+// }
 
 /* --------------------------------------------------
  * GameState Type Guards & Assertions
  * -------------------------------------------------- */
 
-export function assertHasThisPlayer(state: GameState): asserts state is GameState & { thisPlayer: Player } {
-    if (!state.thisPlayer) {
-        throw new GameStateHasNoThisPlayerError();
-    }
-}
+// export function assertHasThisPlayer(state: GameState): asserts state is GameState & { thisPlayer: Player } {
+//     if (!state.thisPlayer) {
+//         throw new GameStateHasNoThisPlayerError();
+//     }
+// }
 
-export function assertIsRequiredGameState(state: GameState): asserts state is Required<GameStateFrozen> {
-    const { matchLetter, status, players, connectedPlayers, turn, thisPlayer } = state;
-    const fields = [matchLetter, status, players, connectedPlayers, turn, thisPlayer];
+// export function assertIsRequiredGameState(state: GameState): asserts state is Required<GameStateFrozen> {
+//     const { matchLetter, status, players, connectedPlayers, turn, thisPlayer } = state;
+//     const fields = [matchLetter, status, players, connectedPlayers, turn, thisPlayer];
     
-    if (fields.includes(undefined)) {
-        throw new AssertionError({
-            message: `GameState is missing required fields: ${JSON.stringify(Object.entries(state))}`
-        });
-    }
+//     if (fields.includes(undefined)) {
+//         throw new AssertionError({
+//             message: `GameState is missing required fields: ${JSON.stringify(Object.entries(state))}`
+//         });
+//     }
 
-    assertIsRequiredPlayerWithId(thisPlayer!);
-}
+//     assertIsRequiredPlayerWithId(thisPlayer!);
+// }
 
-export function assertIsGameStateClient(state: GameState): asserts state is GameStateClient {
-    if (!(state as GameStateClient).thisPlayer) {
-        throw new AssertionError({ 
-            message: "GameState is expected to be GameStateClient, missing thisPlayer" 
-        });
-    }
-    if ((state as GameStateServer).socketPlayerMap !== undefined) {
-        throw new AssertionError({ 
-            message: "GameState is expected to be GameStateClient, should not have socketPlayerMap" 
-        });
-    }
-}
+// export function assertIsGameStateClient(state: GameState): asserts state is GameStateClient {
+//     if (!(state as GameStateClient).thisPlayer) {
+//         throw new AssertionError({ 
+//             message: "GameState is expected to be GameStateClient, missing thisPlayer" 
+//         });
+//     }
+//     if ((state as GameStateServer).socketPlayerMap !== undefined) {
+//         throw new AssertionError({ 
+//             message: "GameState is expected to be GameStateClient, should not have socketPlayerMap" 
+//         });
+//     }
+// }
 
-export function isRequiredGameState(state: GameState): state is Required<GameState> {
-    return state.thisPlayer !== undefined;
-}
+// export function isRequiredGameState(state: GameState): state is Required<GameState> {
+//     return state.thisPlayer !== undefined;
+// }
 
 /* --------------------------------------------------
  * Other Type Guards

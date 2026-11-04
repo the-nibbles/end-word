@@ -28,7 +28,7 @@ export default function GameBoardLayout({
 			className="g2 flex flex-col w-full min-h-dvh"
 			style={{ backgroundColor: "var(--b-bg)", fontFamily: "var(--font-b-sans)" }}
 		>
-			<div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-3 p-4 md:gap-4 md:p-5 min-h-0">
+			<div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-3 p-4 md:gap-4 md:p-5 min-h-0">
 				{topBar}
 				<div className="flex flex-col gap-3 min-h-0">
 					<div className="shrink-0">{playFocus}</div>

@@ -71,7 +71,6 @@ function runTestSpawn(
     child.on("exit", (code) => {
         // Extract browser/client logs from Playwright JSON report's stdout entries
         try {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
             const jsonReporter = ((playwrightConfig as any).reporter as any[])?.find(
                 (r: any) => r[0] === "json",
             );
@@ -116,6 +115,12 @@ async function runTestInProcess(
     error?: { message: string; stack?: string };
 }> {
     if (cb) cb();
+
+    // Reset per-test mock state that otherwise leaks across in-process runs.
+    // (MOCK_DICTIONARY_DATA=true makes lookUpWordMock consume the shared
+    // mock-dictionary-data.json queue; MOCK_RANDOM_WORD overrides the start letter.)
+    envSet("MOCK_DICTIONARY_DATA", "");
+    envSet("MOCK_RANDOM_WORD", "");
 
     envSet("CUSTOM_PLAYWRIGHT_RUNNER", "true");
     for (const [key, value] of Object.entries(envVars)) {
@@ -229,6 +234,9 @@ const testConfigs: Partial<Record<RoomFlowTestName, RunTestConfig>> = {
             MOCK_GET_RANDOM_WORD: "true",
             MOCK_LOOKUP_WORD: "true",
             MOCK_WORD_VALIDATION_FAIL: "true",
+            MOCK_SUPABASE: "true",
+            NEXT_PUBLIC_MOCK_SUPABASE: "true",
+            SITE_PASSWORD: "",
         },
         enableUi: true,
     },

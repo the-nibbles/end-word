@@ -1,21 +1,22 @@
 "use client";
 
-import { GameStateClient } from "@/shared/types";
+import { GameState, Player } from "@/shared/types";
 import { isPlayerTurn } from "@/shared/utils";
 import { useUserStore } from "../store/userStore";
 import { useState } from "react";
 import { ConsoleTransport, LogLayer } from 'loglayer';
+import { Files, isLoggingEnabled } from "@/lib/client/logging-manager";
 
-const L = "useGameState";
+const L: Files = "useGameState";
 const logger = new LogLayer({
 	transport: new ConsoleTransport({
 		logger: console,
-		enabled: process.env.NODE_ENV !== "production",
+		enabled: isLoggingEnabled(L),
 		appendObjectData: true
 	})
 }).withPrefix(L)
 
-export function useGameState(gameState: GameStateClient) {
+export function useGameState(gameState: GameState, currentPlayer: Player) {
 	const playerName = useUserStore((s) => s.playerName);
 
 	const isSubmitting = gameState.submitting ?? false;
@@ -29,11 +30,10 @@ export function useGameState(gameState: GameStateClient) {
 
 	const isMyTurn =
 		isGamePlaying &&
-		gameState.thisPlayer?.seat !== undefined &&
-		isPlayerTurn(gameState, gameState.thisPlayer.seat);
+		currentPlayer.seat !== undefined &&
+		isPlayerTurn(gameState, currentPlayer.seat);
 
-	const isPlayerDead =
-		gameState.thisPlayer?.health < 1
+	const isPlayerDead = currentPlayer.health < 1
 
 	const isInputDisabled =
 		!isMyTurn ||
@@ -49,18 +49,18 @@ export function useGameState(gameState: GameStateClient) {
 
 	const [forceInputDisabled, setForceInputDisabled] = useState(false);
 
-	// logger.withMetadata({
-	// 	submitting: gameState.submitting,
-	// 	isSubmitting,
-	// 	isMyTurn,
-	// 	isInputDisabled,
-	// 	isTimerPaused,
-	// 	turn: gameState.turn,
-	// 	seat: gameState.thisPlayer?.seat,
-	// 	status: gameState.status,
-	// 	health: gameState.thisPlayer?.health,
-	// 	playerCount,
-	// }).debug("derived state");
+	logger.withMetadata({
+		submitting: gameState.submitting,
+		isSubmitting,
+		isMyTurn,
+		isInputDisabled,
+		isTimerPaused,
+		turn: gameState.turn,
+		seat: currentPlayer.seat,
+		status: gameState.status,
+		health: currentPlayer.health,
+		playerCount,
+	}).debug("derived state");
 
 	return {
 		isSubmitting,

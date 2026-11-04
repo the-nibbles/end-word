@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAdmin } from "@/app/server/auth/session";
 import { fetchRoom, rowToGameState } from "@/app/server/game/roomDb";
-import { toGameStateEmit } from "@/shared/GameState";
 import { logger } from "@/app/server/logging";
 type Params = { params: Promise<{ roomId: string }> };
 
@@ -26,7 +25,7 @@ export async function GET(request: Request, { params }: Params) {
 				host_user_id: row.host_user_id,
 				status: row.status,
 			},
-			gameState: toGameStateEmit(state),
+			gameState: state,
 		});
 	} catch (e) {
 		logger.error("GET /api/rooms/:id", "Failed to load room", { error: String(e) });

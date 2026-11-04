@@ -13,8 +13,10 @@ import { ENGLISH_SUPPLEMENT_MANUAL } from "../src/app/server/dictionary/english-
 import { glossToDefinition, lemmaVariants } from "../src/app/server/dictionary/english-lemma";
 import type { EntryDataEng } from "../src/shared/types";
 import { normalizeEnglishWord } from "../src/shared/utils";
-import type WordNet from "node-wordnet";
+import WordNet from "node-wordnet";
 import type { WordNetResult } from "node-wordnet";
+import wndb from "wndb-with-exceptions";
+
 
 type Supplement = Record<string, EntryDataEng[]>;
 
@@ -35,7 +37,7 @@ const OUT_PATH = join(
 );
 
 function getWordNetDataDir(): string {
-	const wndb = require("wndb-with-exceptions") as { path: string };
+	// const wndb = require("wndb-with-exceptions") as { path: string };
 	return wndb.path;
 }
 
@@ -90,8 +92,8 @@ async function main() {
 	const audit = JSON.parse(readFileSync(AUDIT_PATH, "utf8")) as {
 		missingWords: string[];
 	};
-	const WordNetCtor = require("node-wordnet") as typeof WordNet;
-	const wn = new WordNetCtor({ dataDir: getWordNetDataDir() });
+	// const WordNetCtor = require("node-wordnet") as typeof WordNet;
+	const wn = new WordNet({ dataDir: getWordNetDataDir() });
 	const supplement: Supplement = {};
 	const words = audit.missingWords.map(normalizeEnglishWord);
 

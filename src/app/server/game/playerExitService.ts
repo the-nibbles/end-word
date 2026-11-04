@@ -17,11 +17,10 @@ import {
   markPlayerLeft,
   nextTurn,
   removePlayer,
-  toGameStateEmit,
 } from "@/shared/GameState";
 import { resolveGameStatus } from "@/shared/gameStatus";
 import { getAlivePlayerCount, isActivePlayer, shouldEndGameOnPlayerDeath } from "@/shared/utils";
-import type { GameState, GameStateEmit, SubmitResult } from "@/shared/types";
+import type { GameState, SubmitResult } from "@/shared/types";
 import type { PlayerExitEvent, PlayerExitResult } from "@/shared/playerExit";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -44,7 +43,7 @@ export async function handlePlayerDeath(
   let nextState = decreasePlayerHealth(state, player.health, player.seat);
   if (shouldEndGame) {
     nextState = endGame(nextState);
-    const emit = toGameStateEmit(nextState);
+      const emit = nextState;
     await persistRoomState(admin, roomId, nextState);
     await broadcastRoomGameState(admin, roomId, emit);
     await archiveRoom(admin, roomId, "finished");
@@ -61,11 +60,12 @@ export async function handlePlayerDeath(
   }
 
   await persistRoomState(admin, roomId, nextState);
+  await broadcastRoomGameState(admin, roomId, nextState);
   logger.info("playerExitService", "handlePlayerDeath health decreased", { roomId, userId, reason, playerDead });
   return {
     success: false,
     reason,
-    gameState: toGameStateEmit(nextState),
+    gameState: nextState,
   };
 }
 
@@ -90,7 +90,7 @@ export async function handlePlayerLeave(
   const player = getPlayerByClientId(state, userId);
   if (!player) {
     logger.info("playerExitService", "handlePlayerLeave player not found", { roomId, userId });
-    return { dissolved: false, gameState: toGameStateEmit(state) };
+    return { dissolved: false, gameState: state };
   }
 
   const activeBeforeLeave = state.players.filter((p) => isActivePlayer(p)).length;
@@ -107,7 +107,7 @@ export async function handlePlayerLeave(
     state = { ...state, turn: 0 };
   }
 
-  const emit = toGameStateEmit(state);
+  const emit = state;
   await persistRoomState(admin, roomId, state);
   await broadcastRoomGameState(admin, roomId, emit);
 
@@ -121,7 +121,7 @@ export async function handlePlayerLeave(
 }
 
 export type TimerExpiryResult =
-  | { success: true; gameState: GameStateEmit }
+  | { success: true; gameState: GameState }
   | { success: false; reason: string };
 
 export async function handleTimerExpiry(
@@ -154,17 +154,17 @@ export async function handleTimerExpiry(
   if (aliveCount <= 1) {
     nextState = endGame(nextState);
     await persistRoomState(admin, roomId, nextState);
-    await broadcastRoomGameState(admin, roomId, toGameStateEmit(nextState));
+    await broadcastRoomGameState(admin, roomId, nextState);
     await archiveRoom(admin, roomId, "finished");
     logger.info("playerExitService", "handleTimerExpiry game ended", { roomId, userId, aliveCount });
-    return { success: true, gameState: toGameStateEmit(nextState) };
+    return { success: true, gameState: nextState };
   }
 
   nextState = nextTurn(nextState);
   await persistRoomState(admin, roomId, nextState);
-  await broadcastRoomGameState(admin, roomId, toGameStateEmit(nextState));
+  await broadcastRoomGameState(admin, roomId, nextState);
   logger.info("playerExitService", "handleTimerExpiry turn advanced", { roomId, userId, aliveCount });
-  return { success: true, gameState: toGameStateEmit(nextState) };
+  return { success: true, gameState: nextState };
 }
 
 export async function dissolveRoomAsMember(

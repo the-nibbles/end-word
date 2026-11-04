@@ -24,21 +24,13 @@ import { useTypingDraft } from "@/app/hooks/useTypingDraft";
 import { playerExitApi, submitWordApi } from "@/lib/client/api/room";
 import { submitWordCallback } from "@/lib/client/game/word-submit";
 import { gameStrings } from "@/lib/client/ui/game-strings";
-import { ThisPlayerUndefinedError } from "@/shared/errors";
-import { gameStateReducer } from "@/shared/GameState";
+import { CustomDispatch, gameStateReducer } from "@/shared/GameState";
 
-import {
-    DictionaryEntry,
-    GameState,
-    GameStateClient,
-    GameStateEmit,
-    Spectator,
-} from "@/shared/types";
+import { DictionaryEntry, GameState, Player, Spectator } from "@/shared/types";
 import type { TypingDraftPayload } from "@/shared/typingDraft";
 import { isWordAlreadyUsed } from "@/shared/usedWords";
 import { randomUUID, turnToPlayerIndex } from "@/shared/utils";
 import { appendDefinitionToHistory } from "@/shared/wordDefinition";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import TimerBar from "./TimerBar";
 // import { useTimer } from "@/app/hooks/useTimer";
@@ -46,14 +38,16 @@ import EmoteBanner from "@/app/components/game/EmoteBanner";
 import EmoteButton from "@/app/components/game/EmoteButton";
 import EmotePicker from "@/app/components/game/EmotePicker";
 import { useCountdown } from "@/app/hooks/useCountdown";
+import { useTrackCurrentPlayer } from "@/app/hooks/useCurrentPlayer";
 import { ActiveEmote, EMOTE_THROTTLE_MS, EmotePayload } from "@/shared/emote";
 import { ConsoleTransport, LogLayer } from "loglayer";
+import { Files, isLoggingEnabled } from "@/lib/client/logging-manager";
 
-const L = "GameV2";
+const L: Files = "GameV2";
 const logger = new LogLayer({
     transport: new ConsoleTransport({
         logger: console,
-        enabled: process.env.NODE_ENV !== "production",
+        enabled: isLoggingEnabled(L),
         appendObjectData: true,
     }),
 }).withPrefix(L);
@@ -62,11 +56,12 @@ export interface GameV2Props {
     roomId: string;
     roomName?: string | null;
     userId: string;
-    gameState: GameStateClient;
+    gameState: GameState;
+    currentPlayer: Player;
     language?: "en" | "ko";
     isHost?: boolean;
     isStartingGame?: boolean;
-    onStateChange: (state: GameStateClient) => void;
+    onStateChange: (state: GameState) => void;
     onRoomClosed?: () => void;
     onStartGame?: () => void;
 }
@@ -76,6 +71,7 @@ export default function GameV2({
     roomName = null,
     userId,
     gameState: initialState,
+    currentPlayer: initialPlayer,
     language = "ko",
     isHost = false,
     isStartingGame = false,
@@ -92,6 +88,8 @@ export default function GameV2({
         gameStateReducer,
         initialState,
     );
+
+    const [currentPlayer, setCurrentPlayer] = useState(initialPlayer);
 
     const [definitionHistory, setDefinitionHistory] = useState<
         DictionaryEntry[]
@@ -117,6 +115,9 @@ export default function GameV2({
     const timerExpiredTurnRef = useRef(gameState.turn);
     const timerSyncTurnRef = useRef(-1);
     const spectatorCountRef = useRef(0);
+    if (!currentPlayer) {
+        logger.debug("currentPlayer == null; terminating");
+    }
 
     // =========================================================================
     // ## variables
@@ -140,7 +141,7 @@ export default function GameV2({
         playerCount,
         forceInputDisabled,
         setForceInputDisabled,
-    } = useGameState(gameState);
+    } = useGameState(gameState, currentPlayer);
 
     // =========================================================================
     // ## callback hooks
@@ -175,7 +176,7 @@ export default function GameV2({
     const handleEmoteSelect = useCallback(
         (value: string) => {
             setEmotePickerOpen(false);
-            const seat = gameState.thisPlayer?.seat;
+            const seat = currentPlayer.seat;
             if (seat === undefined) return;
 
             const payload: EmotePayload = {
@@ -196,7 +197,7 @@ export default function GameV2({
                 EMOTE_THROTTLE_MS,
             );
         },
-        [userId, gameState.thisPlayer?.seat],
+        [userId, currentPlayer.seat],
     );
 
     const handleEmoteToggle = useCallback(() => {
@@ -211,10 +212,10 @@ export default function GameV2({
      * to the parent component via the `onStateChange` callback. It's wrapped in a
      * useCallback to prevent unnecessary re-creations and to optimize performance.
      *
-     * @param next - The updated GameStateClient to propagate to the parent.
+     * @param next - The updated GameState to propagate to the parent.
      */
     const syncParent = useCallback(
-        (next: GameStateClient) => {
+        (next: GameState) => {
             onStateChange(next);
         },
         [onStateChange],
@@ -223,26 +224,29 @@ export default function GameV2({
     /**
      * Updates the local game state in response to a remote game state emission.
      *
-     * `applyRemote` applies an incoming GameStateEmit update from the server (or another player)
+     * `applyRemote` applies an incoming GameState update from the server (or another player)
      * by dispatching a `gameStateUpdateClient` action to the reducer. This action merges the
      * incoming update into the current local state, ensuring the UI stays in sync with
      * the latest authoritative game state.
      *
-     * @param emit - The new state emitted from the server (GameStateEmit).
+     * @param emit - The new state emitted from the server (GameState).
      */
-    const applyRemote = useCallback((emit: GameStateEmit) => {
-        logger
-            .withMetadata({
-                turn: emit.turn,
-                status: emit.status,
-                connectedPlayers: emit.connectedPlayers,
-            })
-            .info("applyRemote");
-        gameStateDispatch({
-            type: "gameStateUpdateClient",
-            payload: [emit],
-        });
-    }, []);
+    const applyRemote = useCallback(
+        (emit: GameState) => {
+            logger
+                .withMetadata({
+                    turn: emit.turn,
+                    status: emit.status,
+                    connectedPlayers: emit.connectedPlayers,
+                })
+                .info("applyRemote");
+            gameStateDispatch({
+                type: "gameStateUpdateClient",
+                payload: [emit, currentPlayer],
+            });
+        },
+        [currentPlayer],
+    );
 
     const appendDefinition = useCallback((definition: DictionaryEntry) => {
         logger.withMetadata({ key: definition.key }).info("appendDefinition");
@@ -253,11 +257,11 @@ export default function GameV2({
 
     const handleTimerExpire = useCallback(() => {
         logger
-            .withMetadata({ playerCount, seat: gameState.thisPlayer?.seat })
+            .withMetadata({ playerCount, seat: currentPlayer.seat })
             .warn("handleTimerExpire");
         setForceInputDisabled(true);
-        if (gameState.thisPlayer) {
-            const seat = gameState.thisPlayer.seat;
+        if (currentPlayer) {
+            const seat = currentPlayer.seat;
             if (seat === undefined) {
                 logger.error("handleTimerExpire seat is undefined");
                 return;
@@ -275,7 +279,14 @@ export default function GameV2({
                     .warn("handleTimerExpire server timer expiry failed");
             }
         });
-    }, [gameStateDispatch, gameState, roomId]);
+    }, [
+        currentPlayer,
+        gameState,
+        gameStateDispatch,
+        playerCount,
+        roomId,
+        setForceInputDisabled,
+    ]);
 
     const setIsSubmitting = useCallback(
         (isSubmiting: boolean) => {
@@ -352,20 +363,20 @@ export default function GameV2({
             },
             onEmote: handleEmoteReceive,
             onWordDefinition: appendDefinition,
-            presenceSeat: gameState.thisPlayer?.seat,
+            presenceSeat: currentPlayer.seat,
         });
-    sendEmoteRef.current = sendEmote;
+
     const { remoteDraft, clearRemoteDraft, onTypingDraft } = useTypingDraft(
         roomId,
         {
             userId,
             broadcastEnabled: isMyTurn,
-            turnSeat: gameState.thisPlayer?.seat,
+            turnSeat: currentPlayer.seat,
             receiveEnabled: multiplayer && gameState.status === "playing",
             sendTypingDraft,
         },
     );
-    onTypingDraftRef.current = onTypingDraft;
+
     const turnTypingText =
         multiplayer &&
         !isMyTurn &&
@@ -379,6 +390,8 @@ export default function GameV2({
         gameState.status,
         isTimerPaused,
     );
+
+    void useTrackCurrentPlayer(setCurrentPlayer, gameState.players);
 
     const submitButton = useCallback(async () => {
         if (gameState.status === "finished") {
@@ -424,17 +437,14 @@ export default function GameV2({
                     remaining: countdown.remainingSeconds,
                 })
                 .info("submitButton response");
-            type CustomDispatch = {
-                type: "custom";
-                payload: [GameState, string[], any[][]];
-            };
-            const customDispatch = submitWordCallback(
+            const customDispatch: CustomDispatch = submitWordCallback(
                 gameState,
+                currentPlayer,
                 gameStateDispatch,
                 setInputError,
                 response,
                 word,
-            ) as CustomDispatch;
+            );
             if (response.success) {
                 if (response.definition) {
                     appendDefinition(response.definition);
@@ -449,34 +459,37 @@ export default function GameV2({
             gameStateDispatch(customDispatch);
         }
     }, [
-        gameState,
-        roomId,
         appendDefinition,
         countdown.remainingSeconds,
+        currentPlayer,
+        gameState,
         isMyTurn,
         isSubmitting,
+        roomId,
         sendTimerSync,
+        setIsSubmitting,
     ]);
 
     // =========================================================================
     // effects
     // =========================================================================
     useEffect(() => {
+        sendEmoteRef.current = sendEmote;
+        onTypingDraftRef.current = onTypingDraft;
+    }, []);
+
+    useEffect(() => {
         clearRemoteDraft();
     }, [gameState.turn, gameState.matchLetter.block, clearRemoteDraft]);
 
-    useEffect(
-        () => {
-            if (initialState.status !== gameState.status) {
-                gameStateDispatch({
-                    type: "replaceGameState",
-                    payload: [initialState],
-                });
-            }
-        },
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        [initialState.status],
-    );
+    useEffect(() => {
+        if (initialState.status !== gameState.status) {
+            gameStateDispatch({
+                type: "replaceGameState",
+                payload: [initialState],
+            });
+        }
+    }, [initialState.status]);
 
     useEffect(() => {
         parentStateRef.current = initialState;
@@ -486,12 +499,6 @@ export default function GameV2({
         if (gameState === parentStateRef.current) return;
         syncParent(gameState);
     }, [gameState, syncParent]);
-
-    useEffect(() => {
-        if (gameState.thisPlayer === undefined) {
-            throw new ThisPlayerUndefinedError("", gameState);
-        }
-    }, [gameState.thisPlayer]);
 
     useEffect(() => {
         // logger.withMetadata({ status: gameState.status, isMyTurn, remaining: countdown.remainingSeconds, turn: gameState.turn, isTimerPaused, timerExpired: timerExpiredRef.current }).debug("turn/timer effect");
@@ -545,7 +552,7 @@ export default function GameV2({
                 .withMetadata({
                     isMyTurn,
                     turn: gameState.turn,
-                    seat: gameState.thisPlayer?.seat,
+                    seat: currentPlayer.seat,
                 })
                 .debug("isMyTurn effect: clearing submitting");
             gameStateDispatch({
@@ -565,27 +572,26 @@ export default function GameV2({
             <GameOverlay
                 status={gameState.status}
                 players={gameState.players}
-                player={gameState.thisPlayer}
                 connectedPlayers={gameState.connectedPlayers}
                 isHost={isHost}
-                host={gameState.thisPlayer}
+                host={currentPlayer}
                 onStartGame={onStartGame}
                 onBackToLobby={handleExit}
                 isStartingGame={isStartingGame}
                 isLeavingLobby={isExiting}
                 roomId={roomId}
-                onRoleToggle={(targetRole, player) => {
-                    if (targetRole === "player" && player) {
-                        gameStateDispatch({
-                            type: "custom",
-                            payload: [
-                                gameState,
-                                ["updateThisPlayer"],
-                                [[player]],
-                            ],
-                        });
-                    }
-                }}
+                // onRoleToggle={(targetRole, player) => {
+                //     if (targetRole === "player" && player) {
+                //         gameStateDispatch({
+                //             type: "custom",
+                //             payload: [
+                //                 gameState,
+                //                 ["updateThisPlayer"],
+                //                 [[player]],
+                //             ],
+                //         });
+                //     }
+                // }}
             />
             {/* <p> timer: {countdown.remainingSeconds}</p> */}
             <GameBoardLayout
@@ -602,8 +608,8 @@ export default function GameV2({
                         status={
                             <PlayStatusGrid
                                 matchLetter={gameState.matchLetter}
-                                yourHealth={gameState.thisPlayer.health}
-                                yourName={gameState.thisPlayer.name}
+                                yourHealth={currentPlayer.health}
+                                yourName={currentPlayer.name}
                             />
                         }
                         input={

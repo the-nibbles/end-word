@@ -4,12 +4,13 @@ import { useInputBoxStore } from "@/app/components/game/InputBox";
 import type { TypingDraftPayload } from "@/shared/typingDraft";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ConsoleTransport, LogLayer } from 'loglayer';
+import { Files, isLoggingEnabled } from "@/lib/client/logging-manager";
 
-const L = "useTypingDraft";
+const L: Files = "useTypingDraft";
    const logger = new LogLayer({
        transport: new ConsoleTransport({
            logger: console,
-           enabled: false, //process.env.NODE_ENV !== "production",
+           enabled: isLoggingEnabled(L),
            appendObjectData: true
        })
    }).withPrefix(L);

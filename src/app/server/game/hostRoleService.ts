@@ -12,14 +12,13 @@ import {
 	compactActivePlayers,
 	getPlayerByClientId,
 	removePlayer,
-    toGameStateEmit,
 } from "@/shared/GameState";
 import { DEFAULT_HEALTH, MAX_PLAYERS } from "@/shared/consts";
-import { isPlayerWithId, type GameState, type GameStateEmit, type PlayerWithId, type Spectator } from "@/shared/types";
+import { type GameState, type Player, type Spectator } from "@/shared/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export type ToggleRoleResult =
-	| { success: true; gameState: GameStateEmit; spectators: Spectator[]; player?: PlayerWithId }
+	| { success: true; gameState: GameState; spectators: Spectator[]; player?: Player }
 	| { success: false; reason: string };
 
 export async function handleHostToSpectator(
@@ -63,7 +62,7 @@ export async function handleHostToSpectator(
 
 	compacted.socketPlayerMap?.delete(userId);
 	await persistRoomState(admin, roomId, compacted);
-	const emit = toGameStateEmit(compacted);
+	const emit = compacted;
 	await broadcastRoomGameState(admin, roomId, emit);
 	await broadcastRoomSpectators(roomId, updatedSpectators);
 
@@ -103,7 +102,7 @@ export async function handleSpectatorToHost(
 		return { success: false, reason: "Room is full" };
 	}
 
-	const player: PlayerWithId = {
+	const player: Player = {
 		uid: userId,
 		name: displayName,
 		lastWord: "",
@@ -115,11 +114,6 @@ export async function handleSpectatorToHost(
     const joinedPlayer = newState.players.filter(p => p && "uid" in p && p.uid == userId)[0];
     if (!joinedPlayer) {
         logger.debug("handleSpectatorToHost", "addPlayer did not add host to players array properly", { newState, joinedPlayer });
-        return { success: false, reason: "Failed to join as player" };
-    }
-
-    if (!isPlayerWithId(joinedPlayer)) {
-        logger.debug("handleSpectatorToHost", "joinedPlayer is not a PlayerWithId", { joinedPlayer });
         return { success: false, reason: "Failed to join as player" };
     }
     
@@ -141,7 +135,7 @@ export async function handleSpectatorToHost(
 	const updatedSpectators = await removeRoomSpectator(admin, roomId, userId);
 
 	await persistRoomState(admin, roomId, newState);
-	const emit = toGameStateEmit(newState);
+    const emit = newState;
 	await broadcastRoomGameState(admin, roomId, emit);
 	await broadcastRoomSpectators(roomId, updatedSpectators);
 

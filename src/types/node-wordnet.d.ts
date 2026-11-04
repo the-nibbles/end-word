@@ -34,3 +34,4 @@ declare module "node-wordnet" {
 		): void;
 	}
 }
+

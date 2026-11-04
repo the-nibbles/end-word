@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUser, getAdmin } from "@/app/server/auth/session";
-import { joinRoom, joinRoomByInviteCode } from "@/app/server/game/roomService";
+import { JoinResult, joinRoom, joinRoomByInviteCode } from "@/app/server/game/roomService";
 import { fetchRoomByInviteCode } from "@/app/server/game/roomDb";
 import { roomAccessCookie } from "@/shared/site-lock";
 import { envGet } from "@/app/server/env";
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
 		const admin = getAdmin();
 
 		let roomId: string | undefined;
-		let result;
+		let result: JoinResult;
 
 		if (body.inviteCode) {
 			result = await joinRoomByInviteCode(
