@@ -198,7 +198,7 @@ export default function SpectatorView({
             logger.withMetadata(payload).debug("onTimerSync");
             // eslint-disable-next-line react-hooks/purity
             lastServerRef.current = { at: Date.now(), remaining: payload.remaining };
-            setTimerPaused(payload.paused);
+            setIsTimerPaused(payload.paused);
         },
         onTypingDraft: (payload) => {
             onTypingDraftRef.current(payload);
@@ -280,7 +280,7 @@ export default function SpectatorView({
     const serverTimeRemaining = emit.players[seat]?.timeRemaining;
     // eslint-disable-next-line react-hooks/purity
     const lastServerRef = useRef({ at: Date.now(), remaining: emit.timerDuration });
-    const [timerPaused, setTimerPaused] = useState(false);
+    const [isTimerPaused, setIsTimerPaused] = useState(false);
 
     useEffect(() => {
         if (emit.status !== "playing") return;
@@ -296,13 +296,13 @@ export default function SpectatorView({
     }, [emit.status]);
 
     // eslint-disable-next-line react-hooks/purity
-    const elapsed = isGamePlaying && !timerPaused ? (Date.now() - lastServerRef.current.at) / 1000 : 0;
+    const elapsed = isGamePlaying && !isTimerPaused ? (Date.now() - lastServerRef.current.at) / 1000 : 0;
     const displayedRemaining = Math.max(0, lastServerRef.current.remaining - elapsed);
     const timer = {
         remainingSeconds: Math.floor(displayedRemaining),
         remainingMilliSeconds: displayedRemaining * 1000,
         duration: lastServerRef.current.remaining,
-        isPaused: !isGamePlaying || timerPaused,
+        isPaused: isTimerPaused || !isGamePlaying ,
         start: () => {},
         pause: () => {},
         reset: () => {},
@@ -428,7 +428,7 @@ export default function SpectatorView({
                         timerBar={
                             <TimerBar
                                 timer={timer}
-                                isSubmitting={false}
+                                // isSubmitting={false}
                             />
                         }
                     />

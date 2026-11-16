@@ -388,7 +388,7 @@ export default function GameV2({
     const countdown = useCountdown(
         gameState.timerDuration,
         gameState.status,
-        isTimerPaused,
+        isTimerPaused || isSubmitting,
     );
 
     void useTrackCurrentPlayer(setCurrentPlayer, gameState.players);
@@ -627,7 +627,7 @@ export default function GameV2({
                         timerBar={
                             <TimerBar
                                 timer={countdown}
-                                isSubmitting={gameState.submitting ?? false}
+                                // isSubmitting={gameState.submitting ?? false}
                             />
                         }
                     />

@@ -30,7 +30,8 @@ export function useCountdown(
 ): Countdown {
 	const durationMs = duration * 1000;
 	const sw = useStopwatch({
-		autoStart: false,
+        autoStart: false,
+		interval: 90,
 	});
 
 	const remainingMilliSeconds = Math.max(
