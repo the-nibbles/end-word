@@ -1,5 +1,5 @@
 import type { GameLanguage, Spectator } from "@/shared/types";
-import type { GameStatus, MatchLetter, ServerPlayers } from "@/shared/types";
+import type { GameStatus, MatchLetter, PlayersArray } from "@/shared/types";
 
 export type RoomRow = {
   roomid: string;
@@ -12,7 +12,8 @@ export type RoomRow = {
   status: GameStatus;
   match_letter: MatchLetter | null;
   turn: number;
-  players: ServerPlayers;
+  // players: ServerPlayers;
+  players: PlayersArray;
   player_user_map: Record<string, number>;
   connected_players: number;
   used_words: string[];
