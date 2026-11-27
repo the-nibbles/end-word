@@ -1,14 +1,12 @@
 {
-  "extends": "../tsconfig.json",
-  "compilerOptions": {
-    "noEmit": true
-  },
-  "include": [
-    "e2e/**/*.ts",
-    "unit/**/*.ts",
-    "../playwright-internal.d.ts"
-  ],
-  "exclude": [
-    "node_modules"
-  ]
+    "extends": "../tsconfig.json",
+    "compilerOptions": {
+        "noEmit": true,
+    },
+    "include": [
+        "**/*.ts",
+        "**/*.tsx",
+        "../playwright-internal.d.ts",
+    ],
+    "exclude": ["node_modules"],
 }

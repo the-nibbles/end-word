@@ -1,10 +1,15 @@
-// No-op replacement for es6-shim (required by node-wordnet).
-const fs = require("fs");
-const path = require("path");
+import { writeFileSync } from "fs";
+import { resolve, dirname } from "path";
+import { fileURLToPath } from "url";
 
-const markerFile = path.resolve(__dirname, "es6-shim-stub-loaded.txt");
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+const markerFile = resolve(__dirname, "es6-shim-stub-loaded.txt");
 try {
-	fs.writeFileSync(markerFile, `es6-shim stub loaded at ${new Date().toISOString()}\n`);
+    writeFileSync(
+        markerFile,
+        `es6-shim stub loaded at ${new Date().toISOString()}\n`,
+    );
 } catch {
-	// Fail silently in restricted environments.
+    // Fail silently in restricted environments.
 }

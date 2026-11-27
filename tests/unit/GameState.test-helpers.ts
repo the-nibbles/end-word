@@ -1,22 +1,22 @@
 import { DEFAULT_HEALTH } from "@/shared/consts";
 import { buildInitialGameState, makePlayersArray } from "@/shared/GameState";
-import { ClientPlayers, GameState, Player, PlayerWithId } from "@/shared/types";
+import {GameState, Player } from "@/shared/types";
 
 // =============================================================================
 // TEST HELPERS
 // =============================================================================
 
-export function createTestPlayer(name: string, uid?: string, seat?: number): Player {
+export function createTestPlayer(name: string, seat?: number): Player {
     return {
+        uid: crypto.randomUUID(),
         name,
         lastWord: "",
         health: DEFAULT_HEALTH,
-        ...(uid && { uid }),
         ...(seat !== undefined && { seat }),
     };
 }
 
-export function createTestPlayerWithId(name: string, uid: string, seat?: number): PlayerWithId {
+export function createTestPlayerWithId(name: string, uid: string, seat?: number): Player {
     return {
         name,
         uid,
@@ -26,7 +26,7 @@ export function createTestPlayerWithId(name: string, uid: string, seat?: number)
     };
 }
 
-export function createRequiredPlayerWithId(name: string, uid: string, seat: number): Required<PlayerWithId> {
+export function createRequiredPlayerWithId(name: string, uid: string, seat: number): Player {
     return {
         name,
         uid,
@@ -46,7 +46,7 @@ export function createTestGameState(overrides?: Partial<GameState>): GameState {
 
 export function createGameStateWithPlayers(players: (Player | null)[]): GameState {
     const state = buildInitialGameState();
-    const playersArray = makePlayersArray<ClientPlayers>();
+    const playersArray = makePlayersArray();
     players.forEach((player, index) => {
         if (player) {
             playersArray[index] = player;

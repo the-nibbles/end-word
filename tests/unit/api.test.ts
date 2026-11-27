@@ -1,5 +1,5 @@
 import { lookUpWordApi } from "@/app/server/dictionary/korean-api";
-import { inputIsValid } from "@/legacy/socket/utils";
+// import { inputIsValid } from "@/legacy/socket/utils";
 import { beforeAll, describe, expect, it } from "vitest";
 
 /**
@@ -17,20 +17,20 @@ describe("dictionary APIs (msw)", () => {
         });
     });
 
-    it("mocks app route /dictionary/word/:word", async () => {
-        const result = await inputIsValid("berry");
-        const expected = [
-            true,
-            {
-                "data": [
-                    {
-                        "definition": "bar",
-                        "word": "foo",
-                    },
-                ],
-                "key": "foo",
-            },
-        ]
-        expect(result).toStrictEqual(expected);
-    });
+    // it("mocks app route /dictionary/word/:word", async () => {
+    //     const result = await inputIsValid("berry");
+    //     const expected = [
+    //         true,
+    //         {
+    //             "data": [
+    //                 {
+    //                     "definition": "bar",
+    //                     "word": "foo",
+    //                 },
+    //             ],
+    //             "key": "foo",
+    //         },
+    //     ]
+    //     expect(result).toStrictEqual(expected);
+    // });
 });

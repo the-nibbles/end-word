@@ -1,448 +1,41 @@
 import type {
-    APIRequestContext,
-    Browser,
-    BrowserContext,
-    CDPSession,
-    Locator,
-    Page,
+APIRequestContext,
+BrowserContext,
+CDPSession,
+Locator,
+Page,
 } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { decomposeSyllable } from "@/app/hangul-decomposer";
 import { envGet } from "@/app/server/env";
-import { E2ETestAssertionError, TestEnvError } from "@/shared/errors";
-import { MAX_PLAYERS } from "@/shared/consts";
+import { E2ETestAssertionError } from "@/shared/errors";
 import { roomFlowTestNames } from "@tests/e2e/test-names";
 import { gameStrings } from "@/lib/client/ui/game-strings";
-
-const E2E_TIMEOUT = 20_000;
-
-type LogEntry = {
-    ts: number;
-    msg: string;
-    source: "client" | "browser" | "server";
-};
-
-/** Builds a tuple type of length N filled with T */
-type BuildTuple<T, N extends number, R extends T[] = []> = R["length"] extends N
-    ? R
-    : BuildTuple<T, N, [...R, T]>;
-
-type DomEntry = {
-    homepageInput: Locator;
-    highlightInput: Locator;
-    wordInput: Locator;
-    submitButton: Locator;
-    loadingBlur: Locator;
-    matchLetterDisplay: Locator;
-    player1PanelHeartDisplay: Locator;
-    player2PanelHeartDisplay: Locator;
-    thisPlayerHeartDisplay: Locator;
-    exitButton:Locator;
-    page: Page;
-};
-
-function assertEnvVarEquals(vars: Record<string, string>, testTitle: string) {
-    const errors: string[] = [];
-    for (const [varName, expectedValue] of Object.entries(vars)) {
-        if (envGet(varName as keyof typeof process.env) != expectedValue) {
-            errors.push(
-                `${varName} must be ${expectedValue === "true" ? "enabled" : "disabled"} for the ${testTitle} e2e tests`,
-            );
-        }
-    }
-    if (errors.length > 0) {
-        throw new TestEnvError(
-            errors.join("\n") +
-            "\nActual: " +
-            JSON.stringify(
-                Object.fromEntries(
-                    Object.entries(vars).map(([k]) => [
-                        k,
-                        envGet(k as keyof typeof process.env),
-                    ]),
-                ),
-                null,
-                2,
-            ) +
-            "\nExpected: " +
-            JSON.stringify(vars, null, 2),
-        );
-    }
-}
-
-async function pause(seconds: number) {
-    await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
-}
-
-function roomIdFromUrl(url: string): string {
-    const match = url.match(/\/room\/([^/?#]+)/);
-    if (!match)
-        throw new E2ETestAssertionError(`Expected /room/:id URL, got ${url}`);
-    return match[1];
-}
-
-async function collectAndPrintMergedLogs(
-    clientLogs: LogEntry[],
-    request: APIRequestContext,
-): Promise<void> {
-    try {
-        const logsRes = await request.get("/__test/server-logs");
-        let serverLogs: LogEntry[] = [];
-        if (logsRes.ok()) {
-            try {
-                const logs = await logsRes.json();
-                if (Array.isArray(logs.logs)) {
-                    serverLogs = logs.logs.map((l: any) => ({
-                        ts: typeof l.ts === "number" ? l.ts : Date.now(),
-                        msg:
-                            typeof l.msg === "string"
-                                ? l.msg
-                                : JSON.stringify(l),
-                        source: "server" as const,
-                    }));
-                }
-            } catch (parseError) {
-                console.warn(
-                    "[collectAndPrintMergedLogs] Failed to parse server logs:",
-                    parseError,
-                );
-            }
-        } else {
-            console.warn(
-                `[collectAndPrintMergedLogs] Failed to fetch server logs: ${logsRes.status()} ${logsRes.statusText()}`,
-            );
-        }
-
-        const merged = [
-            ...clientLogs.map((l) => ({
-                ...l,
-                source: l.source ?? ("client" as const),
-            })),
-            ...serverLogs,
-        ].sort((a, b) => a.ts - b.ts);
-
-        console.log("----- merged logs (chronological) -----");
-        for (const entry of merged) {
-            console.log(
-                new Date(entry.ts).toISOString(),
-                `[${entry.source}]`,
-                entry.msg,
-            );
-        }
-        console.log("----- end merged logs -----");
-    } catch (error) {
-        console.error(
-            "[collectAndPrintMergedLogs] Error collecting logs:",
-            error,
-        );
-        // Still print client logs even if server logs fail
-        if (clientLogs.length > 0) {
-            console.log(
-                "----- client logs only (server logs unavailable) -----",
-            );
-            for (const entry of clientLogs) {
-                console.log(
-                    new Date(entry.ts).toISOString(),
-                    `[${entry.source}]`,
-                    entry.msg,
-                );
-            }
-            console.log("----- end client logs -----");
-        }
-    }
-}
-
-async function setupPages<N extends number>(
-    browser: Browser,
-    count: N,
-): Promise<{
-    pages: BuildTuple<Page, N>;
-    contexts: BuildTuple<BrowserContext, N>;
-    dom: BuildTuple<DomEntry, N>;
-    clientLogs: LogEntry[];
-    log: (message: string) => void;
-}> {
-    const baseURL = "http://localhost:3000";
-    const clientLogs: LogEntry[] = [];
-    const log = (message: string) => {
-        const ts = Date.now();
-        const entry: LogEntry = {
-            ts,
-            msg: `[client] ${message}`,
-            source: "client",
-        };
-        clientLogs.push(entry);
-        console.log(new Date(ts).toISOString(), entry.msg);
-    };
-
-    const attachConsole = (pageLabel: string, page: Page) => {
-        page.on("console", (msg) => {
-            const ts = Date.now();
-            const line = `[browser:${pageLabel}] ${msg.type()}: ${msg.text()}`;
-            clientLogs.push({ ts, msg: line, source: "browser" });
-            console.log(new Date(ts).toISOString(), line);
-        });
-    };
-
-    const playerPanelHearts = (page: Page, playerName: string) =>
-        page
-            .locator("#players > *")
-            .filter({
-                has: page.getByRole("heading", {
-                    name: new RegExp(`^${playerName}`),
-                }),
-            })
-            .locator("span > svg");
-
-    const locators = (page: Page): Omit<DomEntry, "page"> => ({
-        homepageInput: page.getByRole("textbox", { name: /your name/i }),
-        highlightInput: page.locator('input[aria-hidden="true"]').first(),
-        wordInput: page.locator(
-            'input[type="text"]:not([readonly]):not([aria-hidden="true"])',
-        ),
-        submitButton: page.getByRole("button", {
-            name: gameStrings.submitButtonText,
-        }),
-        loadingBlur: page.locator("div.backdrop-blur-sm"),
-        matchLetterDisplay: page
-            .locator(`section[aria-label="${gameStrings.matchLetter}"]`)
-            .locator("span.font-mono"),
-        player1PanelHeartDisplay: playerPanelHearts(page, "Player1"),
-        player2PanelHeartDisplay: playerPanelHearts(page, "Player2"),
-        thisPlayerHeartDisplay: page.locator("div.panel.rounded-lg").filter({
-            has: page.locator("span > svg"),
-        }),
-        exitButton: page.getByRole('button', { name: 'Exit' })
-    });
-
-    const browserOptions = { baseURL };
-    const contexts: BrowserContext[] = [];
-    const pages: Page[] = [];
-
-    for (let i = 0; i < count; i++) {
-        const ctx = await browser.newContext(browserOptions);
-        const page = await ctx.newPage();
-        await page.setViewportSize({ height: 1000, width: 1000 });
-        attachConsole(String.fromCharCode(65 + i), page);
-        contexts.push(ctx);
-        pages.push(page);
-    }
-
-    const dom = pages.map((p) => ({ ...locators(p), page: p })) as BuildTuple<
-        DomEntry,
-        N
-    >;
-
-    return {
-        pages: pages as BuildTuple<Page, N>,
-        contexts: contexts as BuildTuple<BrowserContext, N>,
-        dom,
-        clientLogs,
-        log,
-    };
-}
-
-async function enterNameAndOpenLobby(
-    page: Page,
-    name: string,
-    log: (message: string) => void,
-) {
-    log(`goto / and enter lobby as ${name}`);
-    await page.goto("/", { timeout: E2E_TIMEOUT });
-    await page
-        .getByRole("textbox", { name: /your name/i })
-        .waitFor({ state: "visible", timeout: E2E_TIMEOUT });
-    await page.getByRole("textbox", { name: /your name/i }).fill(name);
-    await page.getByRole("button", { name: /go to lobby/i }).click();
-    await page.waitForURL("**/lobby", { timeout: E2E_TIMEOUT });
-}
-
-async function hostCreateRoom(
-    page: Page,
-    log: (message: string) => void,
-    roomName = `E2E Room ${Date.now()}`,
-    language: "en" | "ko" = "ko",
-    solo: boolean = false,
-): Promise<{ roomId: string; roomName: string }> {
-    log(`host: create & join room "${roomName}" with language ${language}`);
-    await page.getByPlaceholder(/room name/i).fill(roomName);
-    if (language === "en") {
-        await page.getByRole("button", { name: /english/i }).click();
-    } else {
-        await page.getByRole("button", { name: /korean/i }).click();
-    }
-    await page.getByRole("button", { name: /create & join/i }).click();
-    try {
-        await page.waitForURL("**/room/**", {
-            timeout: E2E_TIMEOUT,
-            waitUntil: "commit",
-        });
-        // if (solo) await waitForSoloRoomPageReady(page);
-    } catch {
-        const errorText = await page
-            .locator("p")
-            .filter({ hasText: /failed|error|could not/i })
-            .first()
-            .textContent()
-            .catch(() => null);
-        throw new E2ETestAssertionError(
-            `Host failed to create room${errorText ? `: ${errorText}` : ""} (url: ${page.url()})`,
-        );
-    }
-    const roomId = roomIdFromUrl(page.url());
-    log(`host: room id ${roomId}`);
-    return { roomId, roomName };
-}
-
-async function waitForSoloRoomPageReady(page: Page) {
-    await page.waitForURL("**/room/**", { timeout: E2E_TIMEOUT });
-    await expect(page.locator("input:not(:disabled)")).toHaveCount(1, {
-        timeout: E2E_TIMEOUT,
-    });
-}
-
-async function waitForRoomPageReady(page: Page) {
-    await page.waitForURL("**/room/**", { timeout: E2E_TIMEOUT });
-
-    await expect(page.getByText(/could not join this room/i)).not.toBeVisible({
-        timeout: E2E_TIMEOUT,
-    });
-    await expect(page.getByText(/joining room/i)).not.toBeVisible({
-        timeout: E2E_TIMEOUT,
-    });
-
-    const joinButton = page.getByRole("button", {
-        name: gameStrings.joinAsPlayer,
-    });
-
-    await joinButton.isVisible({ timeout: E2E_TIMEOUT });
-    await joinButton.click();
-    
-    await expect.poll(
-        async () => await page.getByText(/Waiting for game to start.../i).isVisible({ timeout: E2E_TIMEOUT }),
-        {timeout: E2E_TIMEOUT}
-    ).toBeTruthy();
-}
-
-async function joinRoomPage(
-    page: Page,
-    roomId: string,
-    log: (message: string) => void,
-) {
-    log(`[${page}] join room ${roomId}`);
-    await page.goto(`/room/${roomId}`, { timeout: E2E_TIMEOUT });
-    await waitForRoomPageReady(page);
-}
-
-async function waitForHostCanStart(hostPage: Page) {
-    const startButton = hostPage.getByRole("button", {
-        name: gameStrings.startGame,
-    });
-    await expect
-        .poll(async () => startButton.isVisible(), {
-            timeout: E2E_TIMEOUT,
-        })
-        .toBe(true);
-    await startButton.click();
-}
-
-async function navigateToGameStart(
-    pages: Page[],
-    dom: DomEntry[],
-    log: (message: string) => void,
-    options: {
-        startGame?: boolean;
-        language?: "en" | "ko";
-        solo?: boolean;
-    } = {},
-) {
-    const { startGame = true, language = "ko", solo = false } = options;
-    const [hostPage, ...guestPages] = pages;
-
-    for (let i = 0; i < pages.length; i++) {
-        await enterNameAndOpenLobby(pages[i], `Player${i + 1}`, log);
-    }
-
-    const { roomId } = await hostCreateRoom(
-        hostPage,
-        log,
-        undefined,
-        language,
-        solo,
-    );
-
-    for (const guestPage of guestPages) {
-        await joinRoomPage(guestPage, roomId, log);
-    }
-
-    // if (guestPages.length > 0) {
-    //     log("host: reload to pick up joined player count");
-    //     await hostPage.reload();
-    //     await waitForRoomPageReady(hostPage);
-    // }
-
-    await waitForHostCanStart(hostPage);
-
-    if (!startGame) {
-        return;
-    }
-
-    if (!solo) {
-        // log("host: start game (API call)");
-        // await hostPage.evaluate(async (id) => {
-        //     await fetch(`/api/rooms/${id}/start`, { method: "POST" });
-        // }, roomId);
-    }
-
-    // log("reload clients after game start");
-    // for (const page of pages) {
-    //     await page.reload();
-    //     await waitForRoomPageReady(page);
-    // }
-    log("wait until at least one client can submit");
-    await expect
-        .poll(
-            async () => {
-                for (const entry of dom) {
-                    if (await entry.submitButton.isEnabled({ timeout: E2E_TIMEOUT })) return true;
-                }
-                return false;
-            },
-        )
-        .toBe(true);
-}
-
-async function expectWinner(page: Page, winnerName: string) {
-    await expect(page.getByText("Winner is:")).toBeVisible({
-        timeout: E2E_TIMEOUT,
-    });
-    await expect(
-        page.locator(".stat-value").filter({ hasText: winnerName }),
-    ).toBeVisible({ timeout: E2E_TIMEOUT });
-}
-
-async function testCleanUp(
-    contexts: BrowserContext[],
-    clientLogs: LogEntry[],
-    request: APIRequestContext,
-    log: (message: string) => void,
-) {
-    // Always close contexts, even on failure
-    await Promise.all(
-        contexts.map((ctx, i) =>
-            ctx.close().catch((err: unknown) => {
-                log(`Failed to close context${i}: ${err}`);
-            }),
-        ),
-    );
-    await collectAndPrintMergedLogs(clientLogs, request);
-}
+import {
+    E2E_TIMEOUT,
+    assertEnvVarEquals,
+    collectAndPrintMergedLogs,
+    enterNameAndOpenLobby,
+    expectWinner,
+    hostCreateRoom,
+    isLobbyPage,
+    joinRoomPage,
+    navigateToGameStart,
+    pause,
+    setupPages,
+    testCleanUp,
+    waitForHostCanStart,
+    waitForRoomPageReady,
+    type DomEntry,
+    type LogEntry,
+} from "@tests/e2e/room-flow-helpers";
 
 test.beforeEach(async () => {
     if (
         envGet("MOCK_GET_RANDOM_WORD") != "true" ||
         envGet("MOCK_LOOKUP_WORD") != "true" ||
-        envGet("MOCK_WORD_VALIDATION_FAIL") == "true"
+        envGet("MOCK_WORD_VALIDATION_FAIL") == "true" ||
+        envGet("SITE_PASSWORD") == ""
     ) {
         console.warn(
             `[e2e WARNING] It is recommended to run e2e tests with MOCK_GET_RANDOM_WORD=true, MOCK_LOOKUP_WORD=true and MOCK_WORD_VALIDATION_FAIL!=true. Current: MOCK_GET_RANDOM_WORD=${envGet("MOCK_GET_RANDOM_WORD")}, MOCK_LOOKUP_WORD=${envGet("MOCK_LOOKUP_WORD")}, MOCK_WORD_VALIDATION_FAIL=${envGet("MOCK_WORD_VALIDATION_FAIL")}`,
@@ -450,6 +43,9 @@ test.beforeEach(async () => {
     }
 });
 
+/* ========================================================================== */
+/* ============================== T E S T S ================================= */
+/* ========================================================================== */
 test(
     roomFlowTestNames.resetAfterReload,
     async ({ browser, request }, testInfo) => {
@@ -472,13 +68,12 @@ test(
 
         try {
             await enterNameAndOpenLobby(pageA, "Foo", log);
-            const { roomId } = await hostCreateRoom(
+            void await hostCreateRoom(
                 pageA,
                 log,
                 `E2E Reset ${Date.now()}`,
             );
-            await waitForSoloRoomPageReady(pageA);
-            void roomId;
+            await waitForHostCanStart(pageA, false);
 
             log("hard reload with cleared site data");
             cdp = await pageA.context().newCDPSession(pageA);
@@ -490,9 +85,7 @@ test(
             });
             await cdp.send("Page.reload", { ignoreCache: true });
 
-            log(
-                "expect redirect to home after reload without persisted session",
-            );
+            log("expect redirect to home after reload without persisted session");
             await expect(pageA).not.toHaveURL(/\/room\//, {
                 timeout: E2E_TIMEOUT,
             });
@@ -540,7 +133,7 @@ test(
             browser,
             2,
         );
-        const [pageA, pageB] = pages;
+        const [pageA] = pages;
 
         try {
             await navigateToGameStart(pages, dom, log);
@@ -580,6 +173,12 @@ test(
             testInfo.title,
         );
 
+        /**
+         * Reads the match letter then asserts the highlight value.
+         * A: reads the text of the `matchLetterDisplay`
+         * B: reads the value of the `highlightInputLocator`
+         * C: expects it to equal `decomposeSyllable(letter)[0]`
+         */
         async function assertHighlightValue(
             dom: { matchLetterDisplay: Locator },
             highlightInputLocator: Locator,
@@ -602,6 +201,11 @@ test(
             return highlightExpectValue;
         }
 
+        /**
+         * Picks a random Hangul syllable.
+         * A: picks a code between `U+AC00` and `U+D7A3`
+         * B: returns it via `String.fromCharCode`
+         */
         function randomHangulBlock() {
             // Hangul syllables range: U+AC00 (44032) to U+D7A3 (55203)
             const start = 0xac00;
@@ -614,7 +218,7 @@ test(
             browser,
             2,
         );
-        const [pageA, pageB] = pages;
+        const [] = pages;
 
         try {
             await navigateToGameStart(pages, dom, log);
@@ -755,9 +359,9 @@ test(
     },
 );
 
-// ========================================
-// ============ CUSTOM RUNNER =============
-// ========================================
+/* ========================================================================== */
+/* ============================= CUSTOM RUNNER ============================== */
+/* ========================================================================== */
 
 test(
     roomFlowTestNames.playerHealthDecreases,
@@ -803,14 +407,14 @@ test(
                 "make sure the main hearts display for PlayerA decreases by one",
             );
             await expect(
-                dom[0].thisPlayerHeartDisplay.locator("span"),
+                dom[0].thisPlayerHeartDisplay.locator("span > svg"),
             ).toHaveCount(4, { timeout: TIMEOUT });
 
             log(
                 "make sure the main hearts display for PlayerB does NOT decrease",
             );
             await expect(
-                dom[1].thisPlayerHeartDisplay.locator("span"),
+                dom[1].thisPlayerHeartDisplay.locator("span > svg"),
             ).toHaveCount(5, { timeout: TIMEOUT });
 
             log("make sure the PlayerA heart display also decreases on PageA");
@@ -862,8 +466,15 @@ test(
                     "Match letter display for pageA did not resolve",
                 );
 
+            // Unique word per attempt so isWordAlreadyUsed never shadows the
+            // MOCK_DICTIONARY_DATA o/x queue. Sandwich keeps the match letter
+            // stable (first char must match, last char becomes next block).
+            let wordCounter = 0;
+            const uniqueWord = () =>
+                `${currentMatchLetter}${wordCounter++}${currentMatchLetter}`;
+
             log("fill the current match letter on pageA");
-            await domA.wordInput.fill(currentMatchLetter, { timeout: TIMEOUT });
+            await domA.wordInput.fill(uniqueWord(), { timeout: TIMEOUT });
             await domA.submitButton.click();
 
             log("expect the turn to change from pageA to pageB");
@@ -876,56 +487,56 @@ test(
             log(
                 "fill the current match letter on pageB - expect invalid word (current health should be 5)",
             );
-            await domB.wordInput.fill(currentMatchLetter, { timeout: TIMEOUT });
+            await domB.wordInput.fill(uniqueWord(), { timeout: TIMEOUT });
             await domB.submitButton.click();
 
             log("expect the input is error on pageB");
             await expect(
-                domB.thisPlayerHeartDisplay.locator("span"),
+                domB.thisPlayerHeartDisplay.locator("span > svg"),
             ).toHaveCount(4, { timeout: TIMEOUT });
 
             log(
                 "fill the current match letter on pageB - expect invalid word (current health should be 4)",
             );
-            await domB.wordInput.fill(currentMatchLetter, { timeout: TIMEOUT });
+            await domB.wordInput.fill(uniqueWord(), { timeout: TIMEOUT });
             await domB.submitButton.click();
 
             log("expect the input is error on pageB");
             await expect(
-                domB.thisPlayerHeartDisplay.locator("span"),
+                domB.thisPlayerHeartDisplay.locator("span > svg"),
             ).toHaveCount(3, { timeout: TIMEOUT });
 
             log(
                 "fill the current match letter on pageB - expect invalid word (current health should be 3)",
             );
-            await domB.wordInput.fill(currentMatchLetter, { timeout: TIMEOUT });
+            await domB.wordInput.fill(uniqueWord(), { timeout: TIMEOUT });
             await domB.submitButton.click();
 
             log("expect the input is error on pageB");
             await expect(
-                domB.thisPlayerHeartDisplay.locator("span"),
+                domB.thisPlayerHeartDisplay.locator("span > svg"),
             ).toHaveCount(2, { timeout: TIMEOUT });
 
             log(
                 "fill the current match letter on pageB - expect invalid word (current health should be 2)",
             );
-            await domB.wordInput.fill(currentMatchLetter, { timeout: TIMEOUT });
+            await domB.wordInput.fill(uniqueWord(), { timeout: TIMEOUT });
             await domB.submitButton.click();
 
             log("expect the input is error on pageB");
             await expect(
-                domB.thisPlayerHeartDisplay.locator("span"),
+                domB.thisPlayerHeartDisplay.locator("span > svg"),
             ).toHaveCount(1, { timeout: TIMEOUT });
 
             log(
                 "fill the current match letter on pageB - expect invalid word (current health should be 1)",
             );
-            await domB.wordInput.fill(currentMatchLetter, { timeout: TIMEOUT });
+            await domB.wordInput.fill(uniqueWord(), { timeout: TIMEOUT });
             await domB.submitButton.click({ timeout: TIMEOUT });
 
             log("expect there to be an svg icon (X instead of a heart)");
             await expect(
-                domB.thisPlayerHeartDisplay.locator("span"),
+                domB.thisPlayerHeartDisplay.locator("span > svg"),
             ).toHaveCount(1, { timeout: TIMEOUT });
 
             log("expect the turn to be on Player3");
@@ -936,7 +547,7 @@ test(
             await expect(domA.wordInput).toBeDisabled({ timeout: TIMEOUT });
 
             log("fill Player3 and go to next turn");
-            await domC.wordInput.fill(currentMatchLetter, { timeout: TIMEOUT });
+            await domC.wordInput.fill(uniqueWord(), { timeout: TIMEOUT });
             await domC.submitButton.click();
 
             log("expect Player3 to be disabled");
@@ -946,7 +557,7 @@ test(
             await expect(domA.wordInput).toBeEnabled({ timeout: TIMEOUT });
 
             log("fill Player1 and go to next turn");
-            await domA.wordInput.fill(currentMatchLetter, { timeout: TIMEOUT });
+            await domA.wordInput.fill(uniqueWord(), { timeout: TIMEOUT });
             await domA.submitButton.click();
 
             log("expect Player1 to be disabled");
@@ -1012,7 +623,7 @@ test(
                     `make sure the main hearts display for PlayerA decreases by one (${i + 1}/${max})`,
                 );
                 await expect(
-                    domA.thisPlayerHeartDisplay.locator("span"),
+                    domA.thisPlayerHeartDisplay.locator("span > svg"),
                 ).toHaveCount(5 - (i + 1), {
                     timeout: TIMEOUT,
                 });
@@ -1130,12 +741,27 @@ test(
         try {
             await navigateToGameStart(pages, dom, log);
 
-            const ml0 = (await domA.matchLetterDisplay.textContent({ timeout: TIMEOUT }))!;
+            const ml0 = (await domA.matchLetterDisplay.textContent({
+                timeout: TIMEOUT,
+            }))!;
             if (!ml0) throw new E2ETestAssertionError("Match letter not found");
             log(`Initial match letter: "${ml0}"`);
 
             // Suffixes that avoid validateKoreanWord rejections (no "다" or "요" endings)
-            const SUFFIXES = ["가", "거", "고", "구", "그", "기", "너", "노", "누", "느", "니", "더"];
+            const SUFFIXES = [
+                "가",
+                "거",
+                "고",
+                "구",
+                "그",
+                "기",
+                "너",
+                "노",
+                "누",
+                "느",
+                "니",
+                "더",
+            ];
 
             for (let round = 0; round < 12; round++) {
                 const player = [domA, domB, domC, domD][round % 4];
@@ -1143,8 +769,13 @@ test(
                 log(`round ${round}: ${name} submits`);
 
                 // Read fresh match letter from the current player's page
-                const ml = await player.matchLetterDisplay.textContent({ timeout: TIMEOUT });
-                if (!ml) throw new E2ETestAssertionError(`Match letter not found at round ${round}`);
+                const ml = await player.matchLetterDisplay.textContent({
+                    timeout: TIMEOUT,
+                });
+                if (!ml)
+                    throw new E2ETestAssertionError(
+                        `Match letter not found at round ${round}`,
+                    );
                 const word = ml + SUFFIXES[round];
                 log(`  word="${word}" ml="${ml}"`);
 
@@ -1182,36 +813,61 @@ test(
     },
 );
 
+/**
+ * Runs the fn then always cleans up.
+ * A: calls the `f`
+ * B: logs the `TEST ERROR` and rethrows on failure
+ * C: closes contexts and prints logs via `testCleanUp`
+ */
+async function _errorHandle(
+    f: (...args: unknown[]) => unknown,
+    log: (msg: string) => void,
+    contexts: BrowserContext[],
+    clientLogs: LogEntry[],
+    request: APIRequestContext,
+) {
+    try {
+        f();
+    } catch (err) {
+        log(`TEST ERROR: ${err instanceof Error ? err.message : String(err)}`);
+        throw err;
+    } finally {
+        await testCleanUp(contexts, clientLogs, request, log);
+    }
+}
+
 test(roomFlowTestNames.customTest, async ({ browser, request }, testInfo) => {
-    if (envGet("CUSTOM_PLAYWRIGHT_RUNNER") !== "true") test.skip();
+    if (envGet("CUSTOM_PLAYWRIGHT_RUNNER") !== "true")
+        test.skip(true, "CUSTOM_PLAYWRIGHT_RUNNER not set to true");
     const { pages, contexts, clientLogs, log, dom } = await setupPages(
         browser,
-        4,
+        2,
     );
-    
+
     try {
         await navigateToGameStart(pages, dom, log, {
             language: "en",
-            solo: true,
+            solo: false,
+            startGame: false,
         });
 
-        const [domA, domB, domC] = dom;
+        const [host, domB] = dom;
+        const hostRoleText = host.page.getByText(gameStrings.hostRoleText);
+        const hostSwitchButton = host.page
+            .getByRole("listitem")
+            .first()
+            .locator("button");
 
-        await domB.exitButton.click();
+        await expect(hostRoleText).toContainText("playing", {
+            timeout: E2E_TIMEOUT,
+        });
 
-        await expect(domB.page.getByRole('button', { name: 'Yes' })).toBeVisible({timeout: E2E_TIMEOUT})
+        await hostSwitchButton.click();
 
-        await domB.page.getByRole('button', { name: 'Yes' }).click({timeout: E2E_TIMEOUT});
-
-        await domB.page.waitForURL("**/lobby", { timeout: E2E_TIMEOUT });
-
-        await expect(domA.page.getByText('Player2').locator('../..').getByText("left", {exact: false})).toBeVisible({timeout: E2E_TIMEOUT});        
-
-        await domA.page.waitForTimeout(E2E_TIMEOUT);
-
-        await expect(domA.page.getByText("Back to lobby")).not.toBeVisible({timeout: E2E_TIMEOUT})
-
-
+        await expect(hostRoleText).toContainText("spectating", {
+            timeout: E2E_TIMEOUT,
+        });
+        
     } catch (err) {
         log(`TEST ERROR: ${err instanceof Error ? err.message : String(err)}`);
         throw err;
@@ -1220,3 +876,39 @@ test(roomFlowTestNames.customTest, async ({ browser, request }, testInfo) => {
     }
 });
 
+// test(roomFlowTestNames.customTest, async ({ browser, request }, testInfo) => {
+//     if (envGet("CUSTOM_PLAYWRIGHT_RUNNER") !== "true") test.skip(true, "CUSTOM_PLAYWRIGHT_RUNNER not set to true");
+//     const { pages, contexts, clientLogs, log, dom } = await setupPages(
+//         browser,
+//         4,
+//     );
+
+//     try {
+//         await navigateToGameStart(pages, dom, log, {
+//             language: "en",
+//             solo: true,
+//         });
+
+//         const [domA, domB, domC] = dom;
+
+//         await domB.exitButton.click();
+
+//         await expect(domB.page.getByRole('button', { name: 'Yes' })).toBeVisible({timeout: E2E_TIMEOUT})
+
+//         await domB.page.getByRole('button', { name: 'Yes' }).click({timeout: E2E_TIMEOUT});
+
+//         await domB.page.waitForURL("**/lobby", { timeout: E2E_TIMEOUT });
+
+//         await expect(domA.page.getByText('Player2').locator('../..').getByText("left", {exact: false})).toBeVisible({timeout: E2E_TIMEOUT});
+
+//         await domA.page.waitForTimeout(E2E_TIMEOUT);
+
+//         await expect(domA.page.getByText("Back to lobby")).not.toBeVisible({timeout: E2E_TIMEOUT})
+
+//     } catch (err) {
+//         log(`TEST ERROR: ${err instanceof Error ? err.message : String(err)}`);
+//         throw err;
+//     } finally {
+//         await testCleanUp(contexts, clientLogs, request, log);
+//     }
+// });

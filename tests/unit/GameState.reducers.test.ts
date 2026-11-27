@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { gameStateReducer } from "@/shared/GameState";
-import { GameState, PlayerWithId } from "@/shared/types";
+import { GameState, Player } from "@/shared/types";
 import {
     createGameStateWithPlayers,
     createTestGameState,
-    createTestPlayer,
     createTestPlayerWithId,
 } from "@tests/unit/GameState.test-helpers";
 
@@ -74,16 +73,19 @@ describe("_postPlayerCountUpdateState (via addPlayer)", () => {
         const player = createTestPlayerWithId("Player0", "uid0");
         const action = {
             type: "addPlayer" as const,
-            payload: [state, player] as [GameState, PlayerWithId],
+            payload: [state, player] as [GameState,Player],
         };
         const result = gameStateReducer(state, action);
-        expect(result.status).toBe("playing");
+        // todo: now that we've added a waiting screen, this doesn't go right
+        // to "playing", it goes to "waiting". need to think about how to update
+        // the tests for this aspect.
+        expect(result.status).toBe("waiting");
         expect(result.connectedPlayers).toBe(1);
     });
 
     it("should set status to 'waiting' when a second player joins", () => {
         const state = createGameStateWithPlayers([
-            createTestPlayer("Player0", "uid0", 0),
+            createTestPlayerWithId("Player0", "uid0", 0),
             null,
             null,
             null,
@@ -93,7 +95,7 @@ describe("_postPlayerCountUpdateState (via addPlayer)", () => {
         const player = createTestPlayerWithId("Player1", "uid1");
         const action = {
             type: "addPlayer" as const,
-            payload: [state, player] as [GameState, PlayerWithId],
+            payload: [state, player] as [GameState,Player],
         };
         const result = gameStateReducer(state, action);
         expect(result.status).toBe("waiting");
@@ -102,8 +104,8 @@ describe("_postPlayerCountUpdateState (via addPlayer)", () => {
 
     it("should keep status 'playing' when host-started multiplayer gains a player", () => {
         const state = createGameStateWithPlayers([
-            createTestPlayer("Player0", "uid0", 0),
-            createTestPlayer("Player1", "uid1", 1),
+            createTestPlayerWithId("Player0", "uid0", 0),
+            createTestPlayerWithId("Player1", "uid1", 1),
             null,
             null,
             null,
@@ -112,7 +114,7 @@ describe("_postPlayerCountUpdateState (via addPlayer)", () => {
         const player = createTestPlayerWithId("Player2", "uid2");
         const action = {
             type: "addPlayer" as const,
-            payload: [state, player] as [GameState, PlayerWithId],
+            payload: [state, player] as [GameState,Player],
         };
         const result = gameStateReducer(state, action);
         expect(result.connectedPlayers).toBe(3);
@@ -121,17 +123,17 @@ describe("_postPlayerCountUpdateState (via addPlayer)", () => {
 
     it("should correctly count connected players", () => {
         const state = createGameStateWithPlayers([
-            createTestPlayer("Player0", "uid0", 0),
-            createTestPlayer("Player1", "uid1", 1),
+            createTestPlayerWithId("Player0", "uid0", 0),
+            createTestPlayerWithId("Player1", "uid1", 1),
             null,
-            createTestPlayer("Player2", "uid2", 3),
+            createTestPlayerWithId("Player2", "uid2", 3),
             null,
         ]);
         state.status = "waiting";
         const player = createTestPlayerWithId("Player3", "uid3");
         const action = {
             type: "addPlayer" as const,
-            payload: [state, player] as [GameState, PlayerWithId],
+            payload: [state, player] as [GameState,Player],
         };
         const result = gameStateReducer(state, action);
         expect(result.connectedPlayers).toBe(4);

@@ -116,6 +116,12 @@ async function runTestInProcess(
 }> {
     if (cb) cb();
 
+    // Reset per-test mock state that otherwise leaks across in-process runs.
+    // (MOCK_DICTIONARY_DATA=true makes lookUpWordMock consume the shared
+    // mock-dictionary-data.json queue; MOCK_RANDOM_WORD overrides the start letter.)
+    envSet("MOCK_DICTIONARY_DATA", "");
+    envSet("MOCK_RANDOM_WORD", "");
+
     envSet("CUSTOM_PLAYWRIGHT_RUNNER", "true");
     for (const [key, value] of Object.entries(envVars)) {
         if (value !== undefined)
@@ -228,6 +234,9 @@ const testConfigs: Partial<Record<RoomFlowTestName, RunTestConfig>> = {
             MOCK_GET_RANDOM_WORD: "true",
             MOCK_LOOKUP_WORD: "true",
             MOCK_WORD_VALIDATION_FAIL: "true",
+            MOCK_SUPABASE: "true",
+            NEXT_PUBLIC_MOCK_SUPABASE: "true",
+            SITE_PASSWORD: "",
         },
         enableUi: true,
     },
@@ -246,8 +255,8 @@ const testConfigs: Partial<Record<RoomFlowTestName, RunTestConfig>> = {
             MOCK_GET_RANDOM_WORD: "true",
             MOCK_LOOKUP_WORD: "true",
             MOCK_RANDOM_WORD: "boss",
-            // MOCK_SUPABASE: "true",
-            // NEXT_PUBLIC_MOCK_SUPABASE: "true",
+            MOCK_SUPABASE: "true",
+            NEXT_PUBLIC_MOCK_SUPABASE: "true",
             SITE_PASSWORD: ""
         },
         enableUi: true,

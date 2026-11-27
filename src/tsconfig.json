@@ -11,7 +11,7 @@
     "**/*.mts",
     "**/*.ts",
     "**/*.tsx"
-, "proxy.ts"  ],
+, "proxy.ts", "app/components/game/GameV2.tsx#"  ],
   "exclude": [
     "node_modules",
     ".next"
