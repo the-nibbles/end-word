@@ -1,8 +1,10 @@
-import { spawnSync } from "node:child_process";
-import fs from "node:fs";
-import path from "node:path";
+
+const { spawnSync } = require("node:child_process");
+const fs = require("node:fs");
+const path = require("node:path");
 
 const dictionaryDir = path.join(__dirname, "..", "dictionary");
+
 const python =
   process.platform === "win32"
     ? path.join(dictionaryDir, ".venv", "Scripts", "python.exe")
