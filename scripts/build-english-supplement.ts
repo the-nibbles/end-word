@@ -16,6 +16,7 @@ import { normalizeEnglishWord } from "../src/shared/utils";
 import WordNet from "node-wordnet";
 import type { WordNetResult } from "node-wordnet";
 import wndb from "wndb-with-exceptions";
+import { ENGLISH_MIN_WORD_LENGTH } from "@/shared/consts";
 
 
 type Supplement = Record<string, EntryDataEng[]>;
@@ -100,7 +101,7 @@ async function main() {
 	let skippedLemma = 0;
 
 	for (const word of words) {
-		if (word.length < 4) continue;
+		if (word.length < ENGLISH_MIN_WORD_LENGTH) continue;
 		if (ENGLISH_SUPPLEMENT_PERSON_NAMES.has(word)) continue;
 
 		if (ENGLISH_SUPPLEMENT_MANUAL[word]) {
