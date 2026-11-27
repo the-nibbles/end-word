@@ -88,6 +88,7 @@ Korean 끝말잇기 & English word-chain multiplayer game.
 | Supabase realtime | `src/app/hooks/useRoomChannel.ts` |
 | Timer tick + death | `src/app/hooks/useCountdown.ts` |
 | Server game logic | `src/app/server/game/roomService.ts` |
+| Host↔Spectator toggle | `src/app/server/game/hostRoleService.ts` |
 | Player exit orchestrator | `src/app/server/game/playerExitService.ts` |
 | Client exit hook | `src/app/hooks/usePlayerExit.ts` |
 | DB reads/writes | `src/app/server/game/roomDb.ts` |

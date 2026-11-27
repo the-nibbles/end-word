@@ -1,4 +1,5 @@
 import { spawn } from "child_process";
+import { execSync } from "node:child_process";
 import { platform } from "os";
 import path from "path";
 
@@ -52,8 +53,9 @@ function startNpmServer() {
     const env = "npx cross-env NODE_ENV=production";
     const command = `${env} npm run start`;
     try {
-        console.log(`[run.ts] Starting ${command} from project root`);
-        require("child_process").execSync(command, { stdio: "inherit" });
+        console.log(`[run.ts] Starting ${command} from project root`);      
+        execSync(command, { stdio: "inherit" });
+
     } catch (err) {
         console.error(`Failed to start ${command}:`, err);
     }

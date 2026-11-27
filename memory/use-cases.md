@@ -68,6 +68,9 @@ Timer expiry is instant death, but the visual experience is unknown. **Questions
 ### Joining a Room Mid-Game
 The room entry screen offers "Join as Player" regardless of game status. **Questions**: Joining a "playing" room is gated — only "playing" rooms bypass the site lock for invite paths. What error does a late joiner see? Is it "Game already started" or "Room full"?
 
+### Spectator/Toggle-Role Display Name Fallback Chain
+`spectate/route.ts:50` and `toggle-role/route.ts:46` read `user.user_metadata?.display_name ?? user.email ?? "Spectator"` (or `null` for toggle-role). **Fixed 2026-07**: `join/route.ts` now persists the user's self-entered name to auth metadata via `admin.auth.admin.updateUserById()`, so the display_name is available for downstream routes. **Remaining gap**: a user who spectates directly (never joins) will still fall back to email or `"Spectator"`.
+
 ### Typing Draft in Multiplayer
 The code throttles typing broadcasts at 80ms with a 450ms auto-clear after typing stops. **Questions**: What does it look like on an opponent's PlayerCard to see a partial word forming in real time? Does it build tension or give away too much?
 

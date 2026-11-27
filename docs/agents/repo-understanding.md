@@ -112,6 +112,13 @@ Client Action → API Route → roomService function → roomDb (read row)
 2. **Join**: Invitee calls `POST /api/rooms/join` with invite code → registered into players array
 3. **Start**: Host calls `POST /api/rooms/[roomId]/start` → status → "playing", first turn begins
 4. **Play**: Players submit words → validated against dictionary, match letter, used words → turn advances
+   - Chain: `SubmitButton` → `InputSection.handleSubmit` → `GameV2.submitButton`
+     → `submitWordApi` (`POST /api/rooms/[roomId]/submit`) → `roomService.submitWord`
+     → `progressNextTurn` → `persistRoomState` (Supabase `rooms` row `UPDATE`)
+     → `broadcastRoomGameState` (`gameStateUpdate`) + `broadcastRoomWordDefinition`
+     → `useRoomChannel` → `applyRemote` → `gameStateUpdateClient` → `isMyTurn`.
+   - Success-path rule: `submitWord` must both persist **and** broadcast game state;
+     broadcasting only the definition leaves other clients stuck on the old turn.
 5. **Leave/Disconnect**: Player leaves → seat marked or compacted; host leaves → room dissolved (archived)
 6. **Spectate**: Non-player joins via spectate endpoint → added to spectators array
 
