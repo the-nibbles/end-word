@@ -99,7 +99,7 @@ export function useTypingDraft(
     const sendRef = useRef<(text: string) => void>(() => {});
     const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const turnSeatRef = useRef(turnSeat);
-    const throttledSend = useRef<ReturnType<typeof createThrottledSend>>();
+    const throttledSend = useRef<ReturnType<typeof createThrottledSend> | null>(null);
 
     const onTypingDraft = useCallback(
         (payload: TypingDraftPayload) => {
@@ -153,12 +153,12 @@ export function useTypingDraft(
 
         let last = inputBoxStore.getState().inputValue;
         logger.withMetadata({ initialValue: last }).debug("starting broadcast subscription");
-        throttledSend.current(last);
+        if (throttledSend.current) throttledSend.current(last);
 
         return inputBoxStore.subscribe((state) => {
             if (state.inputValue === last) return;
             last = state.inputValue;
-            throttledSend.current(state.inputValue);
+            if (throttledSend.current) throttledSend.current(state.inputValue);
         });
     }, [broadcastEnabled]);
 
