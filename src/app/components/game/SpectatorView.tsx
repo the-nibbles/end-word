@@ -2,6 +2,7 @@
 
 import BusyOverlay from "@/app/components/game/BusyOverlay";
 import DefinitionsPanel from "@/app/components/game/DefinitionsPanel";
+import EmoteBanner from "@/app/components/game/EmoteBanner";
 import GameBoardLayout from "@/app/components/game/GameBoardLayout";
 import GameOverlay from "@/app/components/game/GameOverlay";
 import GameTopBar from "@/app/components/game/GameTopBar";
@@ -13,30 +14,28 @@ import PlayStatusGrid from "@/app/components/game/PlayStatusGrid";
 import TimerBar from "@/app/components/game/TimerBar";
 import { useRoomChannel } from "@/app/hooks/useRoomChannel";
 import { useTypingDraft } from "@/app/hooks/useTypingDraft";
+import { Files, isLoggingEnabled } from "@/lib/client/logging-manager";
 import { gameStrings } from "@/lib/client/ui/game-strings";
+import { DEFAULT_HEALTH } from "@/shared/consts";
+import type { ActiveEmote, EmotePayload } from "@/shared/emote";
 import type {
     DictionaryEntry,
-    GameStateClient,
-    GameStateEmit,
-    PlayerWithId,
+    GameState,
+    Player,
     Spectator,
 } from "@/shared/types";
-import { DEFAULT_HEALTH } from "@/shared/consts";
-import { randomUUID, turnToPlayerIndex } from "@/shared/utils";
-import type { TimerSyncPayload } from "@/shared/timerSync";
 import type { TypingDraftPayload } from "@/shared/typingDraft";
+import { randomUUID, turnToPlayerIndex } from "@/shared/utils";
 import { appendDefinitionToHistory } from "@/shared/wordDefinition";
+import { ConsoleTransport, LogLayer } from 'loglayer';
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ConsoleTransport, LogLayer } from 'loglayer';
-import type { ActiveEmote, EmotePayload } from "@/shared/emote";
-import EmoteBanner from "@/app/components/game/EmoteBanner";
 
-const L = "SpectatorView";
+const L: Files = "SpectatorView";
 const logger = new LogLayer({
 	transport: new ConsoleTransport({
 		logger: console,
-		enabled: process.env.NODE_ENV !== "production",
+		enabled: isLoggingEnabled(L),
 		appendObjectData: true
 	})
 }).withPrefix(L)
@@ -52,7 +51,7 @@ interface SpectatorViewProps {
     roomName?: string | null;
     userId: string;
     /** Initial game state emit from the spectate endpoint. */
-    initialEmit: GameStateEmit;
+    initialEmit: GameState;
     language?: "en" | "ko";
     onRoomClosed?: () => void;
 }
@@ -66,7 +65,7 @@ export default function SpectatorView({
     onRoomClosed,
 }: SpectatorViewProps) {
     const router = useRouter();
-    const [emit, setEmit] = useState<GameStateEmit>(initialEmit);
+    const [emit, setEmit] = useState<GameState>(initialEmit);
     const [definitionHistory, setDefinitionHistory] = useState<
         DictionaryEntry[]
     >([]);
@@ -84,15 +83,9 @@ export default function SpectatorView({
     const emitRef = useRef(emit);
     emitRef.current = emit;
 
-    // Derive a GameStateClient so existing child components (PlayersRoster, TimerBar etc.) work
-    const clientState: GameStateClient = {
+    // Derive a GameState so existing child components (PlayersRoster, TimerBar etc.) work
+    const clientState: GameState = {
         ...emit,
-        thisPlayer: {
-            uid: "",
-            name: "",
-            lastWord: "",
-            health: DEFAULT_HEALTH,
-        } as PlayerWithId,
         submitting: false,
     };
 
@@ -178,7 +171,7 @@ export default function SpectatorView({
         setActiveEmotes((prev) => prev.filter((e) => e.id !== id));
     }, []);
 
-    const applyRemote = useCallback((next: GameStateEmit) => {
+    const applyRemote = useCallback((next: GameState) => {
         logger.withMetadata({ turn: next.turn, status: next.status, connectedPlayers: next.connectedPlayers }).debug("applyRemote");
         setEmit(next);
     }, []);
@@ -203,8 +196,9 @@ export default function SpectatorView({
         onRoomClosed,
         onTimerSync: (payload) => {
             logger.withMetadata(payload).debug("onTimerSync");
+            // eslint-disable-next-line react-hooks/purity
             lastServerRef.current = { at: Date.now(), remaining: payload.remaining };
-            setTimerPaused(payload.paused);
+            setIsTimerPaused(payload.paused);
         },
         onTypingDraft: (payload) => {
             onTypingDraftRef.current(payload);
@@ -284,9 +278,9 @@ export default function SpectatorView({
         ? turnToPlayerIndex(emit.turn, emit.connectedPlayers)
         : 0;
     const serverTimeRemaining = emit.players[seat]?.timeRemaining;
-
+    // eslint-disable-next-line react-hooks/purity
     const lastServerRef = useRef({ at: Date.now(), remaining: emit.timerDuration });
-    const [timerPaused, setTimerPaused] = useState(false);
+    const [isTimerPaused, setIsTimerPaused] = useState(false);
 
     useEffect(() => {
         if (emit.status !== "playing") return;
@@ -301,13 +295,14 @@ export default function SpectatorView({
         return () => clearInterval(id);
     }, [emit.status]);
 
-    const elapsed = isGamePlaying && !timerPaused ? (Date.now() - lastServerRef.current.at) / 1000 : 0;
+    // eslint-disable-next-line react-hooks/purity
+    const elapsed = isGamePlaying && !isTimerPaused ? (Date.now() - lastServerRef.current.at) / 1000 : 0;
     const displayedRemaining = Math.max(0, lastServerRef.current.remaining - elapsed);
     const timer = {
         remainingSeconds: Math.floor(displayedRemaining),
         remainingMilliSeconds: displayedRemaining * 1000,
         duration: lastServerRef.current.remaining,
-        isPaused: !isGamePlaying || timerPaused,
+        isPaused: isTimerPaused || !isGamePlaying ,
         start: () => {},
         pause: () => {},
         reset: () => {},
@@ -433,7 +428,7 @@ export default function SpectatorView({
                         timerBar={
                             <TimerBar
                                 timer={timer}
-                                isSubmitting={false}
+                                // isSubmitting={false}
                             />
                         }
                     />

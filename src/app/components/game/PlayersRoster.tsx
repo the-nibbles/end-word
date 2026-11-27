@@ -1,14 +1,15 @@
 "use client";
 
-import type { GameStateClient } from "@/shared/types";
+import type { GameState } from "@/shared/types";
 import type { ActiveEmote } from "@/shared/emote";
 import { isActivePlayer, isPlayerTurn } from "@/shared/utils";
 import { gameStrings } from "@/lib/client/ui/game-strings";
 import PlayerCard, { EmptySeatCard } from "@/app/components/game/PlayerCard";
 import "./game-v2.css";
+import { useCurrentPlayer } from "@/app/hooks/useCurrentPlayer";
 
 export interface PlayersRosterProps {
-	gameState: GameStateClient;
+	gameState: GameState;
 	hideEmptySeats?: boolean;
 	/** Partial word from the player whose turn it is (spectators only). */
 	turnTypingText?: string;
@@ -27,10 +28,10 @@ export default function PlayersRoster({
 	activeEmotes,
 	onEmoteComplete,
 }: PlayersRosterProps) {
-	const { players, turn, connectedPlayers, thisPlayer, timerDuration } = gameState;
+	const { players, turn, connectedPlayers, timerDuration } = gameState;
 	const activeCount = players.filter((p) => isActivePlayer(p)).length;
-	const leftCount = players.filter((p) => p != null && p.left).length;
-
+    const leftCount = players.filter((p) => p != null && p.left).length;
+    const currentPlayer = useCurrentPlayer(gameState.players)[0];
 	return (
 		<section className="g2 g2-panel px-3 py-2.5">
 			<div className="flex items-center gap-3 mb-2">
@@ -62,7 +63,7 @@ export default function PlayersRoster({
 							turn={onTurn}
 							lastWord={p.lastWord}
 							typingDraft={onTurn ? turnTypingText : undefined}
-							isCurrentPlayer={thisPlayer?.seat === i}
+							isCurrentPlayer={currentPlayer?.seat === i}
 							compact
 							timeRemaining={p.timeRemaining}
 							timerDuration={timerDuration}
@@ -77,6 +78,6 @@ export default function PlayersRoster({
 }
 
 /** Hide roster when only one active player remains (solo). */
-export function shouldShowPlayersBar(gameState: GameStateClient): boolean {
+export function shouldShowPlayersBar(gameState: GameState): boolean {
 	return gameState.players.filter((p) => isActivePlayer(p)).length > 1;
 }

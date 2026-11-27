@@ -33,6 +33,7 @@ export function PlayerHealth({ health }: { health: number }) {
     const heartsToShow = Math.max(displayCount, health);
 
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setSlotCount((count) => Math.max(count, heartsToShow));
     }, [heartsToShow]);
 

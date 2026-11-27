@@ -5,20 +5,20 @@ import GameV2 from "@/app/components/game/GameV2";
 import SpectatorView from "@/app/components/game/SpectatorView";
 import { useJoinRoom } from "@/app/hooks/useJoinRoom";
 import { useUserStore } from "@/app/store/userStore";
+import { Files, isLoggingEnabled } from "@/lib/client/logging-manager";
 import { gameStrings } from "@/lib/client/ui/game-strings";
 import { buildLoginUrl } from "@/lib/client/ui/return-to";
 import { UnexpectedConnectionStateError } from "@/shared/errors";
-import { assertIsGameStateClient } from "@/shared/guards";
-import type { GameStateEmit } from "@/shared/types";
+import type { GameState } from "@/shared/types";
+import { ConsoleTransport, LogLayer } from "loglayer";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ConsoleTransport, LogLayer } from 'loglayer';
 
 const CONNECTED = 0;
 const CONNECTING = 1;
 const FAILED = 2;
 
-type ConnectionState = typeof CONNECTED | typeof CONNECTING | typeof FAILED;
+// type ConnectionState = typeof CONNECTED | typeof CONNECTING | typeof FAILED;
 type Mode =
     | "initial"
     | "choose"
@@ -38,14 +38,14 @@ type RoomMeta = {
     host_user_id: string | null;
 };
 
-const L = "GameContainer";
+const L: Files = "GameContainer";
 const logger = new LogLayer({
-	transport: new ConsoleTransport({
-		logger: console,
-		enabled: process.env.NODE_ENV !== "production",
-		appendObjectData: true
-	})
-}).withPrefix(L)
+    transport: new ConsoleTransport({
+        logger: console,
+        enabled: isLoggingEnabled(L),
+        appendObjectData: true,
+    }),
+}).withPrefix(L);
 
 function GameV2Flow({
     roomId,
@@ -63,6 +63,7 @@ function GameV2Flow({
     const {
         connection,
         gameState,
+        currentPlayer,
         isHost,
         userId,
         language,
@@ -88,12 +89,20 @@ function GameV2Flow({
 
     switch (connection) {
         case CONNECTED:
-            assertIsGameStateClient(gameState!);
             if (!userId) return null;
+            if (!gameState)
+                throw new Error(`
+                Unexpected error - gameState should not be null:
+                ${JSON.stringify(gameState)}`);
+            if (!currentPlayer)
+                throw new Error(`
+                Unexpected error - currentPlayer shoudl not be null:
+                ${JSON.stringify(currentPlayer)}`);
             logger.debug("rendering GameV2 (CONNECTED)");
             return (
                 <GameV2
-                    gameState={gameState!}
+                    gameState={gameState}
+                    currentPlayer={currentPlayer}
                     isHost={isHost}
                     isStartingGame={isStartingGame}
                     key={roomId}
@@ -124,7 +133,8 @@ function GameV2Flow({
                                 className="text-sm sm:text-base"
                                 style={{ color: "var(--b-danger)" }}
                             >
-                                {gameStrings.couldNotJoinRoom}
+                                {gameStrings.couldNotJoinRoom +
+                                    "Connection failed."}
                             </p>
                             <button
                                 type="button"
@@ -147,14 +157,15 @@ export default function GameContainer({ roomId }: { roomId: string }) {
     const playerName = useUserStore((s) => s.playerName);
     const [mode, setMode] = useState<Mode>("initial");
     const [roomMeta, setRoomMeta] = useState<RoomMeta | null>(null);
-    const [spectatorEmit, setSpectatorEmit] =
-        useState<GameStateEmit | null>(null);
+    const [spectatorEmit, setSpectatorEmit] = useState<GameState | null>(null);
     const [spectatorUserId, setSpectatorUserId] = useState<string | null>(null);
     const [roomClosedMessage, setRoomClosedMessage] = useState<string | null>(
         null,
     );
 
-    logger.withMetadata({ roomId, playerName, mode }).info("GameContainer mount");
+    logger
+        .withMetadata({ roomId, playerName, mode })
+        .info("GameContainer mount");
 
     useEffect(() => {
         if (!playerName) {
@@ -167,7 +178,9 @@ export default function GameContainer({ roomId }: { roomId: string }) {
 
         (async () => {
             try {
-                logger.withMetadata({ roomId }).info("fetching room meta for GameContainer");
+                logger
+                    .withMetadata({ roomId })
+                    .info("fetching room meta for GameContainer");
                 const { createClient } = await import("@/lib/supabase/client");
                 const {
                     data: { user },
@@ -175,7 +188,9 @@ export default function GameContainer({ roomId }: { roomId: string }) {
 
                 const res = await fetch(`/api/rooms/${roomId}`);
                 if (!res.ok) {
-                    logger.withMetadata({ status: res.status }).warn("room meta fetch failed");
+                    logger
+                        .withMetadata({ status: res.status })
+                        .warn("room meta fetch failed");
                     setMode("failed");
                     return;
                 }
@@ -189,7 +204,13 @@ export default function GameContainer({ roomId }: { roomId: string }) {
                     host_user_id: data.room.host_user_id,
                 };
                 setRoomMeta(meta);
-                logger.withMetadata({ meta, userId: user?.id, isHost: user && meta.host_user_id === user.id }).info("room meta fetched");
+                logger
+                    .withMetadata({
+                        meta,
+                        userId: user?.id,
+                        isHost: user && meta.host_user_id === user.id,
+                    })
+                    .info("room meta fetched");
 
                 if (user && meta.host_user_id === user.id) {
                     logger.info("mode -> joining (host auto-join)");
@@ -214,7 +235,9 @@ export default function GameContainer({ roomId }: { roomId: string }) {
     }, []);
 
     const handleJoinComplete = useCallback((_userId: string) => {
-        logger.withMetadata({ userId: _userId }).info("handleJoinComplete (staying in joining mode)");
+        logger
+            .withMetadata({ userId: _userId })
+            .info("handleJoinComplete (staying in joining mode)");
     }, []);
 
     const handleSpectate = useCallback(async () => {
@@ -235,7 +258,9 @@ export default function GameContainer({ roomId }: { roomId: string }) {
                 method: "POST",
             });
             if (!res.ok) {
-                logger.withMetadata({ status: res.status }).warn("spectate fetch failed");
+                logger
+                    .withMetadata({ status: res.status })
+                    .warn("spectate fetch failed");
                 setMode("failed");
                 return;
             }
@@ -273,14 +298,16 @@ export default function GameContainer({ roomId }: { roomId: string }) {
 
     if (mode === "joining") {
         return (
-            <GameV2Flow
-                roomId={roomId}
-                onJoinComplete={handleJoinComplete}
-            />
+            <GameV2Flow roomId={roomId} onJoinComplete={handleJoinComplete} />
         );
     }
 
-    if (mode === "spectating" && spectatorEmit && spectatorEmit.players && spectatorUserId) {
+    if (
+        mode === "spectating" &&
+        spectatorEmit &&
+        spectatorEmit.players &&
+        spectatorUserId
+    ) {
         return (
             <>
                 <SpectatorView
@@ -288,9 +315,7 @@ export default function GameContainer({ roomId }: { roomId: string }) {
                     roomName={roomMeta?.roomname ?? null}
                     userId={spectatorUserId ?? ""}
                     initialEmit={spectatorEmit}
-                    language={
-                        (roomMeta?.language as "en" | "ko") ?? "ko"
-                    }
+                    language={(roomMeta?.language as "en" | "ko") ?? "ko"}
                     onRoomClosed={handleRoomClosed}
                 />
                 {roomClosedMessage && (
@@ -409,7 +434,7 @@ export default function GameContainer({ roomId }: { roomId: string }) {
                         className="text-sm sm:text-base"
                         style={{ color: "var(--b-danger)" }}
                     >
-                        {gameStrings.couldNotJoinRoom}
+                        {gameStrings.couldNotJoinRoom + "123"}
                     </p>
                     <button
                         type="button"

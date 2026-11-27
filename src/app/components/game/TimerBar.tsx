@@ -4,10 +4,10 @@ import "./game-v2.css";
 
 export interface TimerBarProps {
 	timer: Countdown;
-	isSubmitting: boolean;
+	// isSubmitting: boolean;
 }
 
-export default function TimerBar({ timer, isSubmitting }: TimerBarProps) {
+export default function TimerBar({ timer }: TimerBarProps) {
 	const pct =
 		timer.duration > 0
 			? Math.max(
@@ -20,20 +20,20 @@ export default function TimerBar({ timer, isSubmitting }: TimerBarProps) {
 			)
 			: 0;
 
-	const animationPaused = isSubmitting || timer.isPaused;
+	// const animationPaused = isSubmitting || timer.isPaused;
 
 	return (
 		<>
 			<div className="g2-timer-bar" role="timer">
-				<p> {timer.remainingSeconds}s </p>
+			<p> {timer.remainingSeconds}s </p>
 				<div className="g2-timer-bar-track">
 					<div
-						className={`w-full h-2 ${animationPaused ? "bg-gray-500" : "bg-blue-500"} origin-left`}
+						className={`w-full h-2 ${timer.isPaused ? "bg-gray-500" : "bg-blue-500"} origin-left`}
 						style={{
 							width: pct == 0 ? "0%" : "100%",
 							transition: "background-color var(--g2-transition)",
 							animation: pct == 0 || pct == 100 ? "none" : `shrink-width ${timer.duration}s linear forwards`,
-							animationPlayState: animationPaused ? "paused" : "running",
+							animationPlayState: timer.isPaused ? "paused" : "running",
 							transformOrigin: "left",
 						}}
 					/>

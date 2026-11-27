@@ -122,6 +122,7 @@ function InputBox({
 
     useEffect(() => {
         if (errorShakeTick === 0) return;
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setIsShaking(true);
         const timer = window.setTimeout(() => setIsShaking(false), 450);
         return () => window.clearTimeout(timer);
@@ -171,7 +172,7 @@ function InputBox({
 
     // Helper functions for input manipulation
     const clearInput = useCallback(
-        () => _clearInput(useInputStore, prevInputRef, matchLetter), [matchLetter.steps]);
+        () => _clearInput(useInputStore, prevInputRef, matchLetter.steps[0]), [matchLetter.steps]);
 
     const blockInput = useCallback(
         () => _blockInput(useInputStore, prevInputRef), []);
@@ -195,7 +196,7 @@ function InputBox({
             blockInput,
             continueInput
         );
-    }, [matchLetter]);
+    }, [matchLetter, clearInput, blockInput, continueInput]);
 
     const updateCaretPosition = useCallback(() => {
         const input = inputRef.current;
