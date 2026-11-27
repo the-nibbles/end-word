@@ -1,9 +1,9 @@
-import type { RefObject } from "react";
-import { StoreApi } from "zustand";
+import { decomposeSyllable } from "@/app/hangul-decomposer";
+import { InputState } from "@/app/store/userStore";
 import { UnexpectedActionTypeError } from "@/shared/errors";
 import { MatchLetter } from "@/shared/types";
-import { decomposeSyllable, decomposeSyllableNonRecursive } from "@/app/hangul-decomposer";
-import { InputState } from "@/app/store/userStore";
+import type { RefObject } from "react";
+import { StoreApi } from "zustand";
 
 /**
  * Validation action types that determine what should happen to the input
@@ -106,12 +106,12 @@ export function calculateHighlightText(input: string, matchLetter: MatchLetter):
 
 export function clearInput(
     useInputStore: StoreApi<InputState>,
-    prevInputRef: RefObject<String>,
-    matchLetter: MatchLetter
+    prevInputRef: RefObject<string>,
+    firstHighlightLetter?: string
 ){
     const store = useInputStore.getState();
     store.setInputValue("");
-    store.setHighlightValue(matchLetter.steps[0] || "");
+    store.setHighlightValue(firstHighlightLetter || "");
     prevInputRef.current = "";
     store.setIsError(false);
 }
@@ -138,7 +138,7 @@ export function continueInput(
     store.setHighlightValue(highlightText);
 }
 
-var actionHandlerMap: Record<ValidationAction["type"], ((...args: any[]) => void) | null> = {
+const actionHandlerMap: Record<ValidationAction["type"], ((...args: any[]) => void) | null> = {
     CLEAR: null, 
     BLOCK: null,
     CONTINUE: null,

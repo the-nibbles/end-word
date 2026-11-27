@@ -8,17 +8,18 @@ const SupabaseContext = createContext<SupabaseClient | null>(null);
 
 export function SupabaseProvider({ children }: { children: React.ReactNode }) {
 	const [ready, setReady] = useState(false);
-	const supabase = useMemo(() => createClient(), []);
+	const supabase = useMemo<SupabaseClient>(() => createClient(), []);
 
 	useEffect(() => {
 		let cancelled = false;
 		(async () => {
 			const {
 				data: { session },
-			} = await supabase.auth.getSession();
+            } = await supabase.auth.getSession();
 			if (!session) {
-				await supabase.auth.signInAnonymously();
-			}
+                const { data } = await supabase.auth.signInAnonymously();
+                console.log(`Anonymously signed in: ${JSON.stringify(data ?? {})}`);
+            }
 			if (!cancelled) setReady(true);
 		})();
 		return () => {

@@ -3,32 +3,35 @@
 import { useEffect, useState } from "react";
 import { IconSun, IconMoon } from "@/app/components/icons";
 
-export function ThemeToggle({ className, style }: { className?: string; style?: React.CSSProperties }) {
-    const [theme, setTheme] = useState<"light" | "dark">("dark");
+export function ThemeToggle({
+    className,
+    style,
+}: {
+    className?: string;
+    style?: React.CSSProperties;
+}) {
+    const [theme, setTheme] = useState<"light" | "dark">(() => {
+        if (typeof window === "undefined") {
+            return "dark";
+        }
+
+        const savedTheme = localStorage.getItem("theme");
+
+        return savedTheme === "light" || savedTheme === "dark"
+            ? savedTheme
+            : "dark";
+    });
 
     useEffect(() => {
-        const currentTheme = document.documentElement.getAttribute("data-theme") as "light" | "dark" | null;
-        if (currentTheme) {
-            setTheme(currentTheme);
-        }
-    }, []);
+        document.documentElement.dataset.theme = theme;
+        localStorage.setItem("theme", theme);
+    }, [theme]);
 
     const toggleTheme = () => {
-        const newTheme = theme === "dark" ? "light" : "dark";
-        setTheme(newTheme);
-        document.documentElement.setAttribute("data-theme", newTheme);
-        localStorage.setItem("theme", newTheme);
+        setTheme((current) => (current === "dark" ? "light" : "dark"));
     };
 
-    const iconComponent = theme === "dark" ? IconSun : IconMoon;
-
-    useEffect(() => {
-        const savedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
-        if (savedTheme) {
-            setTheme(savedTheme);
-            document.documentElement.setAttribute("data-theme", savedTheme);
-        }
-    }, []);
+    const Icon = theme === "dark" ? IconSun : IconMoon;
 
     return (
         <button
@@ -44,7 +47,7 @@ export function ThemeToggle({ className, style }: { className?: string; style?: 
             aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
             title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
         >
-            {iconComponent({ className: "size-5", stroke: "currentColor" })}
+            <Icon className="size-5" stroke="currentColor" />
         </button>
     );
 }

@@ -5,11 +5,14 @@ export const MOCK_AUTH_COOKIE = "mock-supabase-uid";
 export type MockUser = {
 	id: string;
 	is_anonymous: boolean;
+	user_metadata?: Record<string, any>;
 };
 
 export type MockSession = {
 	user: MockUser;
 };
+
+const metadataStore = new Map<string, Record<string, any>>();
 
 function newAnonymousUser(): MockUser {
 	return { id: randomUUID(), is_anonymous: true };
@@ -37,8 +40,14 @@ export function setBrowserAuthCookie(userId: string): void {
 }
 
 export function createMockAuthApi(getUserId: () => string | null, setUserId: (id: string) => void) {
+	const buildUser = (userId: string): MockUser => ({
+		id: userId,
+		is_anonymous: true,
+		user_metadata: metadataStore.get(userId),
+	});
+
 	const buildSession = (userId: string): MockSession => ({
-		user: { id: userId, is_anonymous: true },
+		user: buildUser(userId),
 	});
 
 	return {
@@ -50,13 +59,29 @@ export function createMockAuthApi(getUserId: () => string | null, setUserId: (id
 		getUser: async () => {
 			const id = getUserId();
 			if (!id) return { data: { user: null }, error: null };
-			return { data: { user: buildSession(id).user }, error: null };
+			return { data: { user: buildUser(id) }, error: null };
+		},
+		updateUser: async (attributes: any, _options?: any) => {
+			const id = getUserId();
+			if (!id) return { data: { user: null }, error: new Error("No user session") };
+			if (attributes?.data) {
+				metadataStore.set(id, { ...metadataStore.get(id), ...attributes.data });
+			}
+			return { data: { user: buildUser(id) }, error: null };
 		},
 		signInAnonymously: async () => {
 			const user = newAnonymousUser();
 			setUserId(user.id);
 			const session = buildSession(user.id);
 			return { data: { user, session }, error: null };
+		},
+		admin: {
+			updateUserById: async (uid: string, attributes: any) => {
+				if (attributes?.user_metadata) {
+					metadataStore.set(uid, { ...metadataStore.get(uid), ...attributes.user_metadata });
+				}
+				return { data: { user: buildUser(uid) }, error: null };
+			},
 		},
 	};
 }

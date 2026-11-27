@@ -2,7 +2,7 @@ import { createAdminClient } from "@/app/server/supabase/index";
 import { isMockSupabase } from "@/app/server/supabase/config";
 import { getRealtimeHub } from "@/app/server/supabase/mock/realtimeHub";
 import { fetchRoom } from "@/app/server/game/roomDb";
-import type { DictionaryEntry, GameStateEmit, Spectator } from "@/shared/types";
+import type { DictionaryEntry, GameState, Spectator } from "@/shared/types";
 import { WORD_DEFINITION_EVENT } from "@/shared/wordDefinition";
 import { SPECTATORS_UPDATE_EVENT } from "@/shared/spectatorsBroadcast";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -45,7 +45,7 @@ async function broadcastRoomEvent(
 export async function broadcastRoomGameState(
   admin: SupabaseClient,
   roomId: string,
-  emit: GameStateEmit
+  emit: GameState
 ): Promise<void> {
   if (isMockSupabase()) {
     const row = await fetchRoom(admin, roomId);

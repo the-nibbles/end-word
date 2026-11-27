@@ -1,10 +1,10 @@
-import type { Dispatch, SetStateAction } from "react";
 import { GameStateDispatch } from "@/shared/GameState";
 import { SocketEventName, socketEvents } from "@/shared/socketEvents";
-import type { AckRegisterPlayerResponse, AckSubmitWordResponseParams, ClientPlayerSocket, GameState, Player, PlayerWithId, ServerToClientEvents } from "@/shared/types";
+import type { AckRegisterPlayerResponse, AckSubmitWordResponseParams, ClientPlayerSocket, GameState, Player, ServerToClientEvents } from "@/shared/types";
 import { pp } from "@/shared/utils";
+import type { Dispatch, SetStateAction } from "react";
 
-const L = "socketClient: "
+const L = "socketClient"
 const log = console.log;
 // const pp = isSuppress() ? () => { return "[SUPPRESS=TRUE]"; } : prettyprint;
 
@@ -22,7 +22,7 @@ export function emitSubmitWord(
 
 export function emitRegisterPlayer(
     socket: ClientPlayerSocket,
-    player: PlayerWithId,
+    player: Player,
     callback: (response: AckRegisterPlayerResponse) => void
 ) {
     socket.emit(socketEvents.registerPlayer, player, callback);
@@ -52,14 +52,14 @@ export function registerClientSocketHandlers(
     socket.on(socketEvents.connect, () => {
         log(L, `Connected to socket: ${socket.id}, ${socket.auth}`);
         // Request full state sync on reconnection to ensure we're in sync
-        if (state.thisPlayer) {
-            socket.emit(socketEvents.requestFullState, (serverState) => {
-                dispatch({
-                    type: "gameStateUpdateClient",
-                    payload: [{ ...serverState }],
-                });
-            });
-        }
+        // if (state.thisPlayer) {
+        //     socket.emit(socketEvents.requestFullState, (serverState) => {
+        //         dispatch({
+        //             type: "gameStateUpdateClient",
+        //             payload: [{ ...serverState }],
+        //         });
+        //     });
+        // }
     });
 
     // Handle game state updates from server (source of truth)
@@ -70,13 +70,9 @@ export function registerClientSocketHandlers(
         // Replace local state with server state (server is source of truth)
 
         // The health is tracked by the server. Starting to get messy...
-        const updatedThisPlayer = {
-            ...state.thisPlayer,
-            health: stateEmit.players[state.thisPlayer?.seat!]?.health!
-        } as PlayerWithId;
         dispatch({
             type: "replaceGameState",
-            payload: [{ ...stateEmit, thisPlayer: updatedThisPlayer }],
+            payload: [{ ...stateEmit }],
         });
     });
 

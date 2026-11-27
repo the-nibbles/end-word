@@ -25,15 +25,15 @@ export async function POST(request: Request) {
 
   const body = (await request.json()) as {
     channel: string;
-    key: string;
+    ref: string;
     meta: RoomPresenceMeta;
   };
 
-  if (!body.channel || !body.key || !body.meta) {
+  if (!body.channel || !body.ref || !body.meta) {
     return NextResponse.json({ error: "invalid body" }, { status: 400 });
   }
 
-  getRealtimeHub().track(body.channel, body.key, body.meta);
+  getRealtimeHub().track(body.channel, body.ref, body.meta);
   return NextResponse.json({ ok: true });
 }
 
@@ -42,11 +42,11 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const body = (await request.json()) as { channel: string; key: string };
-  if (!body.channel || !body.key) {
+  const body = (await request.json()) as { channel: string; ref: string };
+  if (!body.channel || !body.ref) {
     return NextResponse.json({ error: "invalid body" }, { status: 400 });
   }
 
-  getRealtimeHub().untrack(body.channel, body.key);
+  getRealtimeHub().untrack(body.channel, body.ref);
   return NextResponse.json({ ok: true });
 }

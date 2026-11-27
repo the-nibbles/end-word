@@ -1,12 +1,13 @@
-import type { RoomListItem } from "@/shared/roomTypes";
-import type { DictionaryEntry, GameLanguage, GameStateEmit, PlayerWithId, SubmitResult } from "@/shared/types";
+import type { RoomListItem } from "@/shared/typesRoom";
+import type { DictionaryEntry, GameLanguage, GameState, Player, SubmitResult } from "@/shared/types";
 import { ConsoleTransport, LogLayer } from 'loglayer';
+import { Files, isLoggingEnabled } from "../logging-manager";
 
-const L = "RoomAPI";
+const L: Files = "room";
 const logger = new LogLayer({
 	transport: new ConsoleTransport({
 		logger: console,
-		enabled: process.env.NODE_ENV !== "production",
+		enabled: isLoggingEnabled(L),
 		appendObjectData: true
 	})
 }).withPrefix(L)
@@ -41,7 +42,7 @@ export async function joinRoomApi(body: {
 	inviteCode?: string;
 	displayName: string;
 }): Promise<
-	| { success: true; roomId: string; gameState: GameStateEmit; player: PlayerWithId }
+	| { success: true; roomId: string; gameState: GameState; player: Player }
 	| { success: false; reason: string }
 > {
 	logger.withMetadata({ roomId: body.roomId, displayName: body.displayName }).info("joinRoomApi");
@@ -64,8 +65,8 @@ export async function startRoomApi(roomId: string) {
 }
 
 type SubmitWordApiResult =
-	| { success: true; gameState: GameStateEmit; definition: DictionaryEntry }
-	| { success: false; reason: string; gameState?: GameStateEmit };
+	| { success: true; gameState: GameState; definition: DictionaryEntry }
+	| { success: false; reason: string; gameState?: GameState };
 
 function parseSubmitWordResponse(
 	res: Response,
@@ -74,12 +75,12 @@ function parseSubmitWordResponse(
 
 	return data.success ? ({
 		success: true,
-		gameState: data.gameState as GameStateEmit,
+		gameState: data.gameState as GameState,
 		definition: data.definition as DictionaryEntry,
 	}) : ({
 		success: false,
 		reason: data.reason,
-		...(data.gameState ? { gameState: data.gameState as GameStateEmit } : {}),
+		...(data.gameState ? { gameState: data.gameState as GameState } : {}),
 	});
 
 }
@@ -118,7 +119,7 @@ export async function submitWordApi(
 }
 
 export type TimerExpiryApiResult =
-	| { success: true; gameState: GameStateEmit }
+	| { success: true; gameState: GameState }
 	| { success: false; reason: string };
 
 export async function timerExpiryApi(roomId: string): Promise<TimerExpiryApiResult> {
@@ -141,7 +142,7 @@ export async function leaveRoomApi(roomId: string) {
 		method: "POST",
 		keepalive: true,
 	});
-	const data = await res.json() as Promise<{ dissolved: boolean; gameState: GameStateEmit | null }>;
+	const data = await res.json() as Promise<{ dissolved: boolean; gameState: GameState | null }>;
 	logger.withMetadata(data).info("leaveRoomApi result");
 	return data;
 }
@@ -157,15 +158,15 @@ export async function dissolveRoomApi(roomId: string) {
 	return data;
 }
 
-export async function playerExitApi(roomId: string, type: string, targetUserId?: string) {
-	logger.withMetadata({ roomId, type, targetUserId }).info("playerExitApi");
+export async function playerExitApi(roomId: string, type: string, targetUserId?: string, targetSeat?: number) {
+	logger.withMetadata({ roomId, type, targetUserId, targetSeat }).info("playerExitApi");
 	const res = await fetch(`/api/rooms/${roomId}/player-exit`, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ type, targetUserId }),
+		body: JSON.stringify({ type, targetUserId, targetSeat }),
 		keepalive: true,
 	});
-	const data = await res.json() as Promise<{ dissolved: boolean; gameState: GameStateEmit | null }>;
+	const data = await res.json() as Promise<{ dissolved: boolean; gameState: GameState | null }>;
 	logger.withMetadata(data).info("playerExitApi result");
 	return data;
 }

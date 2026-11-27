@@ -5,12 +5,13 @@ import { gameStrings } from "@/lib/client/ui/game-strings";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ConsoleTransport, LogLayer } from 'loglayer';
+import { Files, isLoggingEnabled } from "@/lib/client/logging-manager";
 
-const L = "usePlayerExit";
+const L: Files = "usePlayerExit";
 const logger = new LogLayer({
 	transport: new ConsoleTransport({
 		logger: console,
-		enabled: process.env.NODE_ENV !== "production",
+		enabled: isLoggingEnabled(L),
 		appendObjectData: true
 	})
 }).withPrefix(L)

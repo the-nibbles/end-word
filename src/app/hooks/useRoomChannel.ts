@@ -1,31 +1,27 @@
 "use client";
-
 import { useSupabase } from "@/app/components/SupabaseProvider";
 import { playerExitApi } from "@/lib/client/api/room";
-import { toGameStateEmit } from "@/shared/GameState";
-import { isCompletedGameRow, rowToGameState } from "@/shared/roomRow";
-import type { RoomRow } from "@/shared/roomTypes";
-import type { GameState, GameStateEmit, Spectator } from "@/shared/types";
+import { Files, isLoggingEnabled } from "@/lib/client/logging-manager";
+import { EMOTE_EVENT, type EmotePayload } from "@/shared/emote";
+import { SPECTATORS_UPDATE_EVENT } from "@/shared/spectatorsBroadcast";
 import { TIMER_SYNC_EVENT, TIMER_SYNC_REQUEST_EVENT, type TimerSyncPayload } from "@/shared/timerSync";
+import type { GameState, Spectator } from "@/shared/types";
 import { TYPING_DRAFT_EVENT, type TypingDraftPayload } from "@/shared/typingDraft";
 import { WORD_DEFINITION_EVENT, type WordDefinitionPayload } from "@/shared/wordDefinition";
-import { SPECTATORS_UPDATE_EVENT } from "@/shared/spectatorsBroadcast";
-import { EMOTE_EVENT, type EmotePayload } from "@/shared/emote";
 import type { RealtimeChannel } from "@supabase/supabase-js";
-import { useCallback, useEffect, useRef } from "react";
 import { ConsoleTransport, LogLayer } from 'loglayer';
+import { useCallback, useEffect, useRef } from "react";
 
-const L = "useRoomChannel";
+const L: Files = "useRoomChannel";
 const logger = new LogLayer({
-	transport: new ConsoleTransport({
-		logger: console,
-		enabled: process.env.NODE_ENV !== "production",
-		appendObjectData: true
-	})
-}).withPrefix(L)
+    transport: new ConsoleTransport({
+        logger: console,
+        enabled: isLoggingEnabled(L),
+        appendObjectData: true
+    })
+}).withPrefix(L);
 
 type RoomPresenceMeta = {
-	user_id: string;
 	is_host: boolean;
 	seat?: number;
 };
@@ -45,7 +41,7 @@ export function useRoomChannel(
 	options: {
 		userId: string;
 		isHost: boolean;
-		onUpdate: (emit: GameStateEmit) => void;
+		onUpdate: (emit: GameState) => void;
 		onRoomClosed?: () => void;
 		onTimerSync?: (payload: TimerSyncPayload) => void;
 		onTimerSyncRequest?: () => void;
@@ -69,7 +65,7 @@ export function useRoomChannel(
 	const channelRef = useRef<RealtimeChannel | null>(null);
 	const subscribedRef = useRef(false);
 	const dissolvedRef = useRef(false);
-	const hostWasOnlineRef = useRef(false);
+    const hostWasOnlineRef = useRef(false);
 
 	useEffect(() => {
 		onUpdateRef.current = onUpdate;
@@ -107,13 +103,12 @@ export function useRoomChannel(
 	useEffect(() => {
 		const channel = channelRef.current;
 		if (!channel || !subscribedRef.current) return;
-		logger.withMetadata({ userId, isHost, presenceSeat }).debug("re-tracking presence");
+		logger.withMetadata({ isHost, presenceSeat }).debug("re-tracking presence");
 		void channel.track({
-			user_id: userId,
 			is_host: isHost,
 			...(presenceSeat !== undefined ? { seat: presenceSeat } : {}),
 		});
-	}, [userId, isHost, presenceSeat]);
+	}, [isHost, presenceSeat]);
 
 	useEffect(() => {
 		dissolvedRef.current = false;
@@ -128,9 +123,10 @@ export function useRoomChannel(
 		channelRef.current = channel;
 
 		channel
-			.on("broadcast", { event: "gameStateUpdate" }, ({ payload }) => {
-				logger.withMetadata({ turn: (payload as GameStateEmit).turn, status: (payload as GameStateEmit).status }).debug("broadcast gameStateUpdate");
-				onUpdateRef.current(payload);
+            .on("broadcast", { event: "gameStateUpdate" }, ({ payload }) => {
+                
+				logger.withMetadata({ turn: (payload as GameState).turn, status: (payload as GameState).status, state: JSON.stringify(payload) }).debug("broadcast gameStateUpdate");
+				onUpdateRef.current(payload as GameState );
 			})
 			.on("broadcast", { event: TIMER_SYNC_EVENT }, ({ payload }) => {
 				const ts = payload as TimerSyncPayload;
@@ -161,58 +157,30 @@ export function useRoomChannel(
 				logger.withMetadata({ seat: em.seat, value: em.value }).debug("broadcast emote");
 				onEmoteRef.current?.(em);
 			})
-			.on(
-				"postgres_changes",
-				{
-					event: "UPDATE",
-					schema: "public",
-					table: "rooms",
-					filter: `roomid=eq.${roomId}`,
-				},
-				(payload) => {
-					const row = payload.new as RoomRow;
-					const serverState = rowToGameState(row);
-					const emit = toGameStateEmit(serverState);
-
-					logger.withMetadata({ status: row.status, turn: row.turn, archived: !!row.archived_at }).debug("postgres_changes UPDATE");
-
-					if (row.archived_at) {
-						if (isCompletedGameRow(row)) {
-							logger.info("game completed (archived)");
-							onUpdateRef.current(emit);
-							return;
-						}
-						if (!dissolvedRef.current) {
-							dissolvedRef.current = true;
-							logger.info("room dissolved (archived)");
-							onRoomClosedRef.current?.();
-						}
-						return;
-					}
-
-					onUpdateRef.current(emit);
-				}
-			)
 			.on("presence", { event: "sync" }, () => {
 				const presences = flattenPresence(channel.presenceState());
 				const hostOnline = presenceIncludesHost(presences);
-				logger.withMetadata({ total: presences.length, hostOnline }).debug("presence sync");
+				logger.withMetadata({
+					total: presences.length,
+					hostOnline,
+					allSeats: presences.map((p) => p.seat),
+				}).info("presence sync (seat-only presence, no user ids)");
 				if (hostOnline) {
 					hostWasOnlineRef.current = true;
 				}
 			})
 			.on("presence", { event: "leave" }, ({ leftPresences }) => {
 				const left = leftPresences as unknown as RoomPresenceMeta[];
-				logger.withMetadata({ count: left.length, leftIds: left.map(p => p.user_id) }).debug("presence leave");
+				logger.withMetadata({ count: left.length, leftSeats: left.map(p => p.seat) }).debug("presence leave");
 
 				if (isHost) {
 					const leaving = left
 						.filter((p): p is RoomPresenceMeta & { seat: number } => !p.is_host && p.seat !== undefined);
 					if (leaving.length === 0) return;
 
-					logger.withMetadata({ leaving: leaving.map(p => ({ userId: p.user_id, seat: p.seat })) }).info("players left, calling server exit");
+					logger.withMetadata({ leavingSeats: leaving.map(p => p.seat) }).info("players left, calling server exit");
 					for (const p of leaving) {
-						void playerExitApi(roomId, "DISCONNECT", p.user_id);
+						void playerExitApi(roomId, "DISCONNECT", undefined, p.seat);
 					}
 					return;
 				}
@@ -232,7 +200,6 @@ export function useRoomChannel(
 					subscribedRef.current = true;
 					logger.withMetadata({ userId, isHost, presenceSeat }).info("channel subscribed, tracking presence");
 					await channel.track({
-						user_id: userId,
 						is_host: isHost,
 						...(presenceSeat !== undefined ? { seat: presenceSeat } : {}),
 					});

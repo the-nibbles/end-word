@@ -8,6 +8,7 @@ export const gameStrings = {
     emptySeat: "?",
     gameState: "Game State: ",
     hostLeftTheRoom: "Host left the room",
+    hostRoleText: "You are the host:",
     inputDisabledText: "Not your turn",
     inputInvalidText: "Invalid word",
     inputPendingText: "Submitting…",

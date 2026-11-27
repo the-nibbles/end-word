@@ -1,10 +1,7 @@
 "use client";
 
-import type { RoomRow } from "@/shared/roomTypes";
-import type { GameStateEmit } from "@/shared/types";
 import type { RoomPresenceMeta } from "@/app/server/supabase/mock/realtimeHub";
 
-type PostgresHandler = (payload: { new: RoomRow }) => void;
 type BroadcastHandler<T = unknown> = (payload: { payload: T }) => void;
 type PresenceSyncHandler = () => void;
 type PresenceLeaveHandler = (payload: { leftPresences: RoomPresenceMeta[] }) => void;
@@ -17,32 +14,20 @@ type ChannelSendMessage = {
 };
 
 export class MockRealtimeChannel {
-  private postgresHandlers: PostgresHandler[] = [];
   private broadcastHandlers = new Map<string, BroadcastHandler[]>();
   private presenceSyncHandlers: PresenceSyncHandler[] = [];
   private presenceLeaveHandlers: PresenceLeaveHandler[] = [];
   private presenceCache: Record<string, RoomPresenceMeta[]> = {};
   private subscribed = false;
   private eventSource: EventSource | null = null;
-  private presenceKey: string | null = null;
+  /** Opaque per-subscription presence ref, assigned by the (mock) server on SUBSCRIBED. */
+  private presenceRef: string | null = null;
 
   constructor(
     private readonly channelName: string,
     private readonly config?: { presence?: { key?: string } }
-  ) {
-    this.presenceKey = config?.presence?.key ?? null;
-  }
+  ) {}
 
-  on(
-    event: "postgres_changes",
-    filter: {
-      event: string;
-      schema: string;
-      table: string;
-      filter?: string;
-    },
-    callback: PostgresHandler
-  ): this;
   on(
     event: "broadcast",
     filter: { event: string },
@@ -54,10 +39,6 @@ export class MockRealtimeChannel {
     callback: PresenceSyncHandler | PresenceLeaveHandler
   ): this;
   on(event: string, filter: unknown, callback: unknown): this {
-    if (event === "postgres_changes") {
-      this.postgresHandlers.push(callback as PostgresHandler);
-      return this;
-    }
     if (event === "broadcast") {
       const broadcastEvent = (filter as { event: string }).event;
       const list = this.broadcastHandlers.get(broadcastEvent) ?? [];
@@ -94,40 +75,40 @@ export class MockRealtimeChannel {
   }
 
   async track(meta: RoomPresenceMeta): Promise<void> {
-    if (!this.presenceKey) return;
+    if (!this.presenceRef) return;
     await fetch("/api/mock-supabase/presence", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         channel: this.channelName,
-        key: this.presenceKey,
+        ref: this.presenceRef,
         meta,
       }),
     });
   }
 
   async untrack(): Promise<void> {
-    if (!this.presenceKey) return;
+    if (!this.presenceRef) return;
     await fetch("/api/mock-supabase/presence", {
       method: "DELETE",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         channel: this.channelName,
-        key: this.presenceKey,
+        ref: this.presenceRef,
       }),
     });
   }
 
   subscribe(callback?: SubscribeCallback): MockRealtimeChannel {
     const params = new URLSearchParams({ channel: this.channelName });
-    if (this.presenceKey) params.set("presenceKey", this.presenceKey);
     this.eventSource = new EventSource(`/api/mock-supabase/realtime?${params}`);
 
     this.eventSource.onmessage = (ev) => {
       let msg: {
         type: string;
         event?: string;
-        payload?: { new: RoomRow } | GameStateEmit;
+        ref?: string;
+        payload?: unknown;
         leftPresences?: RoomPresenceMeta[];
       };
       try {
@@ -138,12 +119,10 @@ export class MockRealtimeChannel {
 
       if (msg.type === "system" && msg.event === "SUBSCRIBED") {
         this.subscribed = true;
+        if (typeof msg.ref === "string") {
+          this.presenceRef = msg.ref;
+        }
         callback?.("SUBSCRIBED");
-        return;
-      }
-
-      if (msg.type === "postgres_changes" && msg.payload && "new" in msg.payload) {
-        for (const handler of this.postgresHandlers) handler(msg.payload);
         return;
       }
 

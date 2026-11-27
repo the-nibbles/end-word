@@ -1,602 +1,1172 @@
 {
-	"against": [
-		{
-			"definition": "In opposition to; contrary to.",
-			"word": "against"
-		}
-	],
-	"although": [
-		{
-			"definition": "In spite of the fact that; even though.",
-			"word": "although"
-		}
-	],
-	"among": [
-		{
-			"definition": "In the midst of; surrounded by.",
-			"word": "among"
-		}
-	],
-	"anyone": [
-		{
-			"definition": "Any person.",
-			"word": "anyone"
-		}
-	],
-	"anything": [
-		{
-			"definition": "Any object, event, or matter.",
-			"word": "anything"
-		}
-	],
-	"associated": [
-		{
-			"definition": "Connected or linked with something else.",
-			"word": "associated"
-		}
-	],
-	"became": [
-		{
-			"definition": "Past tense of \"become\".",
-			"word": "became"
-		}
-	],
-	"because": [
-		{
-			"definition": "For the reason that; since.",
-			"word": "because"
-		}
-	],
-	"been": [
-		{
-			"definition": "Past participle of \"be\".",
-			"word": "been"
-		}
-	],
-	"began": [
-		{
-			"definition": "Past tense of \"begin\".",
-			"word": "began"
-		}
-	],
-	"bought": [
-		{
-			"definition": "Past tense of \"buy\".",
-			"word": "bought"
-		}
-	],
-	"brought": [
-		{
-			"definition": "Past tense of \"bring\".",
-			"word": "brought"
-		}
-	],
-	"came": [
-		{
-			"definition": "Past tense of \"come\".",
-			"word": "came"
-		}
-	],
-	"carried": [
-		{
-			"definition": "Transported or supported from one place to another.",
-			"word": "carried"
-		}
-	],
-	"caused": [
-		{
-			"definition": "Made something happen.",
-			"word": "caused"
-		}
-	],
-	"children": [
-		{
-			"definition": "Young human beings; plural of child.",
-			"word": "children"
-		}
-	],
-	"compared": [
-		{
-			"definition": "Examined for similarities or differences.",
-			"word": "compared"
-		}
-	],
-	"could": [
-		{
-			"definition": "Past tense of \"can\"; used to indicate possibility or ability.",
-			"word": "could"
-		}
-	],
-	"created": [
-		{
-			"definition": "Brought into existence.",
-			"word": "created"
-		}
-	],
-	"criteria": [
-		{
-			"definition": "Standards or principles for judgment or evaluation.",
-			"word": "criteria"
-		}
-	],
-	"designated": [
-		{
-			"definition": "Officially assigned or specified.",
-			"word": "designated"
-		}
-	],
-	"died": [
-		{
-			"definition": "Stopped living.",
-			"word": "died"
-		}
-	],
-	"does": [
-		{
-			"definition": "Third-person singular present of \"do\".",
-			"word": "does"
-		}
-	],
-	"doing": [
-		{
-			"definition": "Performing an action or task.",
-			"word": "doing"
-		}
-	],
-	"during": [
-		{
-			"definition": "Throughout the course or duration of.",
-			"word": "during"
-		}
-	],
-	"easier": [
-		{
-			"definition": "Less difficult.",
-			"word": "easier"
-		}
-	],
-	"else": [
-		{
-			"definition": "In addition; otherwise.",
-			"word": "else"
-		}
-	],
-	"estimated": [
-		{
-			"definition": "Approximated or roughly calculated.",
-			"word": "estimated"
-		}
-	],
-	"everyone": [
-		{
-			"definition": "Every person.",
-			"word": "everyone"
-		}
-	],
-	"everything": [
-		{
-			"definition": "All things.",
-			"word": "everything"
-		}
-	],
-	"feet": [
-		{
-			"definition": "Plural of foot; units of length or body parts.",
-			"word": "feet"
-		}
-	],
-	"filed": [
-		{
-			"definition": "Submitted or placed on record.",
-			"word": "filed"
-		}
-	],
-	"forgot": [
-		{
-			"definition": "Past tense of \"forget\".",
-			"word": "forgot"
-		}
-	],
-	"from": [
-		{
-			"definition": "Indicating origin, source, or separation.",
-			"word": "from"
-		}
-	],
-	"gave": [
-		{
-			"definition": "Past tense of \"give\".",
-			"word": "gave"
-		}
-	],
-	"generated": [
-		{
-			"definition": "Produced or created.",
-			"word": "generated"
-		}
-	],
-	"guaranteed": [
-		{
-			"definition": "Promised with assurance.",
-			"word": "guaranteed"
-		}
-	],
-	"highest": [
-		{
-			"definition": "Greatest in degree, amount, or level.",
-			"word": "highest"
-		}
-	],
-	"himself": [
-		{
-			"definition": "The reflexive form of \"he\".",
-			"word": "himself"
-		}
-	],
-	"into": [
-		{
-			"definition": "Moving to the inside of; toward the interior of.",
-			"word": "into"
-		}
-	],
-	"introduced": [
-		{
-			"definition": "Presented or brought into use.",
-			"word": "introduced"
-		}
-	],
-	"isbn": [
-		{
-			"definition": "International Standard Book Number.",
-			"word": "isbn"
-		}
-	],
-	"issued": [
-		{
-			"definition": "Distributed or officially released.",
-			"word": "issued"
-		}
-	],
-	"itself": [
-		{
-			"definition": "The reflexive form of \"it\".",
-			"word": "itself"
-		}
-	],
-	"knew": [
-		{
-			"definition": "Past tense of \"know\".",
-			"word": "knew"
-		}
-	],
-	"largest": [
-		{
-			"definition": "Greatest in size or extent.",
-			"word": "largest"
-		}
-	],
-	"managed": [
-		{
-			"definition": "Successfully handled or controlled.",
-			"word": "managed"
-		}
-	],
-	"media": [
-		{
-			"definition": "Means of mass communication collectively.",
-			"word": "media"
-		}
-	],
-	"moved": [
-		{
-			"definition": "Changed position or location.",
-			"word": "moved"
-		}
-	],
-	"myself": [
-		{
-			"definition": "The reflexive form of \"I\".",
-			"word": "myself"
-		}
-	],
-	"named": [
-		{
-			"definition": "Given a name or identified.",
-			"word": "named"
-		}
-	],
-	"onto": [
-		{
-			"definition": "To a position on the surface of.",
-			"word": "onto"
-		}
-	],
-	"produced": [
-		{
-			"definition": "Created, manufactured, or brought forth.",
-			"word": "produced"
-		}
-	],
-	"proposed": [
-		{
-			"definition": "Suggested or put forward for consideration.",
-			"word": "proposed"
-		}
-	],
-	"provided": [
-		{
-			"definition": "Supplied or made available.",
-			"word": "provided"
-		}
-	],
-	"pubmed": [
-		{
-			"definition": "An online database of biomedical literature.",
-			"word": "pubmed"
-		}
-	],
-	"referred": [
-		{
-			"definition": "Directed attention or made reference to something.",
-			"word": "referred"
-		}
-	],
-	"released": [
-		{
-			"definition": "Made available or set free.",
-			"word": "released"
-		}
-	],
-	"seen": [
-		{
-			"definition": "Past participle of \"see\".",
-			"word": "seen"
-		}
-	],
-	"served": [
-		{
-			"definition": "Performed duties for or supplied to.",
-			"word": "served"
-		}
-	],
-	"shall": [
-		{
-			"definition": "Used to express determination or future action.",
-			"word": "shall"
-		}
-	],
-	"should": [
-		{
-			"definition": "Used to indicate obligation, expectation, or advice.",
-			"word": "should"
-		}
-	],
-	"shown": [
-		{
-			"definition": "Past participle of \"show\".",
-			"word": "shown"
-		}
-	],
-	"since": [
-		{
-			"definition": "From a past time until now; because.",
-			"word": "since"
-		}
-	],
-	"something": [
-		{
-			"definition": "An unspecified thing.",
-			"word": "something"
-		}
-	],
-	"submitted": [
-		{
-			"definition": "Presented for review or consideration.",
-			"word": "submitted"
-		}
-	],
-	"supplied": [
-		{
-			"definition": "Provided or furnished.",
-			"word": "supplied"
-		}
-	],
-	"than": [
-		{
-			"definition": "Used in comparisons.",
-			"word": "than"
-		}
-	],
-	"that": [
-		{
-			"definition": "Used to identify a specific thing or introduce a clause.",
-			"word": "that"
-		}
-	],
-	"their": [
-		{
-			"definition": "Belonging to or associated with people or things previously mentioned.",
-			"word": "their"
-		}
-	],
-	"them": [
-		{
-			"definition": "The objective case of \"they\".",
-			"word": "them"
-		}
-	],
-	"themselves": [
-		{
-			"definition": "The reflexive form of \"they\".",
-			"word": "themselves"
-		}
-	],
-	"these": [
-		{
-			"definition": "Plural of \"this\"; referring to nearby things.",
-			"word": "these"
-		}
-	],
-	"they": [
-		{
-			"definition": "Used to refer to two or more people or things.",
-			"word": "they"
-		}
-	],
-	"this": [
-		{
-			"definition": "Used to identify something close in space or time.",
-			"word": "this"
-		}
-	],
-	"those": [
-		{
-			"definition": "Plural of \"that\"; referring to more distant things.",
-			"word": "those"
-		}
-	],
-	"told": [
-		{
-			"definition": "Past tense of \"tell\".",
-			"word": "told"
-		}
-	],
-	"took": [
-		{
-			"definition": "Past tense of \"take\".",
-			"word": "took"
-		}
-	],
-	"toward": [
-		{
-			"definition": "In the direction of.",
-			"word": "toward"
-		}
-	],
-	"towards": [
-		{
-			"definition": "Variant of \"toward\".",
-			"word": "towards"
-		}
-	],
-	"unless": [
-		{
-			"definition": "Except if.",
-			"word": "unless"
-		}
-	],
-	"until": [
-		{
-			"definition": "Up to the point in time or event mentioned.",
-			"word": "until"
-		}
-	],
-	"updated": [
-		{
-			"definition": "Made more current or accurate.",
-			"word": "updated"
-		}
-	],
-	"upon": [
-		{
-			"definition": "On; immediately after.",
-			"word": "upon"
-		}
-	],
-	"went": [
-		{
-			"definition": "Past tense of \"go\".",
-			"word": "went"
-		}
-	],
-	"were": [
-		{
-			"definition": "Past tense plural of \"be\"; second-person singular past of \"be\".",
-			"word": "were"
-		}
-	],
-	"what": [
-		{
-			"definition": "Asking for information specifying something.",
-			"word": "what"
-		}
-	],
-	"when": [
-		{
-			"definition": "At what time; at or during the time that.",
-			"word": "when"
-		}
-	],
-	"where": [
-		{
-			"definition": "In or to what place or position.",
-			"word": "where"
-		}
-	],
-	"whether": [
-		{
-			"definition": "Expressing a doubt or choice between alternatives.",
-			"word": "whether"
-		}
-	],
-	"which": [
-		{
-			"definition": "Asking for information specifying one or more from a set.",
-			"word": "which"
-		}
-	],
-	"whom": [
-		{
-			"definition": "The objective case of \"who\".",
-			"word": "whom"
-		}
-	],
-	"whose": [
-		{
-			"definition": "Belonging to or associated with which person.",
-			"word": "whose"
-		}
-	],
-	"with": [
-		{
-			"definition": "Accompanied by; having or using.",
-			"word": "with"
-		}
-	],
-	"without": [
-		{
-			"definition": "Not having or lacking.",
-			"word": "without"
-		}
-	],
-	"women": [
-		{
-			"definition": "Plural of woman.",
-			"word": "women"
-		}
-	],
-	"would": [
-		{
-			"definition": "Past of \"will\"; used for conditional or polite statements.",
-			"word": "would"
-		}
-	],
-	"wrote": [
-		{
-			"definition": "Past tense of \"write\".",
-			"word": "wrote"
-		}
-	],
-	"your": [
-		{
-			"definition": "Belonging to or associated with the person being addressed.",
-			"word": "your"
-		}
-	],
-	"yourself": [
-		{
-			"definition": "The reflexive form of \"you\".",
-			"word": "yourself"
-		}
-	]
+  "the": [
+    {
+      "word": "the",
+      "definition": "The definite article, used before a specific noun."
+    }
+  ],
+  "and": [
+    {
+      "word": "and",
+      "definition": "Used to connect words, phrases, or clauses."
+    }
+  ],
+  "for": [
+    {
+      "word": "for",
+      "definition": "Indicating purpose, recipient, or duration."
+    }
+  ],
+  "that": [
+    {
+      "word": "that",
+      "definition": "Used to identify a specific thing or introduce a clause."
+    }
+  ],
+  "this": [
+    {
+      "word": "this",
+      "definition": "Used to identify something close in space or time."
+    }
+  ],
+  "with": [
+    {
+      "word": "with",
+      "definition": "Accompanied by; having or using."
+    }
+  ],
+  "you": [
+    {
+      "word": "you",
+      "definition": "Used to refer to the person or people being addressed."
+    }
+  ],
+  "are": [
+    {
+      "word": "are",
+      "definition": "Second-person singular and plural present of \"be\"."
+    }
+  ],
+  "from": [
+    {
+      "word": "from",
+      "definition": "Indicating origin, source, or separation."
+    }
+  ],
+  "your": [
+    {
+      "word": "your",
+      "definition": "Belonging to or associated with the person being addressed."
+    }
+  ],
+  "was": [
+    {
+      "word": "was",
+      "definition": "First- and third-person singular past of \"be\"."
+    }
+  ],
+  "has": [
+    {
+      "word": "has",
+      "definition": "Third-person singular present of \"have\"."
+    }
+  ],
+  "our": [
+    {
+      "word": "our",
+      "definition": "Belonging to or associated with the speaker and others."
+    }
+  ],
+  "they": [
+    {
+      "word": "they",
+      "definition": "Used to refer to two or more people or things."
+    }
+  ],
+  "what": [
+    {
+      "word": "what",
+      "definition": "Asking for information specifying something."
+    }
+  ],
+  "which": [
+    {
+      "word": "which",
+      "definition": "Asking for information specifying one or more from a set."
+    }
+  ],
+  "their": [
+    {
+      "word": "their",
+      "definition": "Belonging to or associated with people or things previously mentioned."
+    }
+  ],
+  "his": [
+    {
+      "word": "his",
+      "definition": "Belonging to or associated with a male previously mentioned."
+    }
+  ],
+  "when": [
+    {
+      "word": "when",
+      "definition": "At what time; at or during the time that."
+    }
+  ],
+  "been": [
+    {
+      "word": "been",
+      "definition": "Past participle of \"be\"."
+    }
+  ],
+  "would": [
+    {
+      "word": "would",
+      "definition": "Past of \"will\"; used for conditional or polite statements."
+    }
+  ],
+  "how": [
+    {
+      "word": "how",
+      "definition": "In what way or manner; to what extent."
+    }
+  ],
+  "were": [
+    {
+      "word": "were",
+      "definition": "Past tense plural of \"be\"; second-person singular past of \"be\"."
+    }
+  ],
+  "these": [
+    {
+      "word": "these",
+      "definition": "Plural of \"this\"; referring to nearby things."
+    }
+  ],
+  "its": [
+    {
+      "word": "its",
+      "definition": "Belonging to or associated with a thing previously mentioned."
+    }
+  ],
+  "than": [
+    {
+      "word": "than",
+      "definition": "A common English word."
+    }
+  ],
+  "had": [
+    {
+      "word": "had",
+      "definition": "Past tense and past participle of \"have\"."
+    }
+  ],
+  "into": [
+    {
+      "word": "into",
+      "definition": "Moving to the inside of; toward the interior of."
+    }
+  ],
+  "them": [
+    {
+      "word": "them",
+      "definition": "The objective case of \"they\"."
+    }
+  ],
+  "should": [
+    {
+      "word": "should",
+      "definition": "Used to indicate obligation, expectation, or advice."
+    }
+  ],
+  "her": [
+    {
+      "word": "her",
+      "definition": "Belonging to or associated with a female previously mentioned."
+    }
+  ],
+  "where": [
+    {
+      "word": "where",
+      "definition": "In or to what place or position."
+    }
+  ],
+  "she": [
+    {
+      "word": "she",
+      "definition": "A common English word."
+    }
+  ],
+  "does": [
+    {
+      "word": "does",
+      "definition": "Third-person singular present of \"do\"."
+    }
+  ],
+  "could": [
+    {
+      "word": "could",
+      "definition": "A common English word."
+    }
+  ],
+  "ebay": [
+    {
+      "word": "ebay",
+      "definition": "A common English word."
+    }
+  ],
+  "did": [
+    {
+      "word": "did",
+      "definition": "Past tense of \"do\"."
+    }
+  ],
+  "because": [
+    {
+      "word": "because",
+      "definition": "For the reason that; since."
+    }
+  ],
+  "those": [
+    {
+      "word": "those",
+      "definition": "Plural of \"that\"; referring to more distant things."
+    }
+  ],
+  "women": [
+    {
+      "word": "women",
+      "definition": "A common English word."
+    }
+  ],
+  "him": [
+    {
+      "word": "him",
+      "definition": "The objective case of \"he\"."
+    }
+  ],
+  "without": [
+    {
+      "word": "without",
+      "definition": "Not having or lacking."
+    }
+  ],
+  "per": [
+    {
+      "word": "per",
+      "definition": "A common English word."
+    }
+  ],
+  "media": [
+    {
+      "word": "media",
+      "definition": "A common English word."
+    }
+  ],
+  "since": [
+    {
+      "word": "since",
+      "definition": "A common English word."
+    }
+  ],
+  "children": [
+    {
+      "word": "children",
+      "definition": "A common English word."
+    }
+  ],
+  "during": [
+    {
+      "word": "during",
+      "definition": "A common English word."
+    }
+  ],
+  "shall": [
+    {
+      "word": "shall",
+      "definition": "A common English word."
+    }
+  ],
+  "provided": [
+    {
+      "word": "provided",
+      "definition": "A common English word."
+    }
+  ],
+  "san": [
+    {
+      "word": "san",
+      "definition": "A common English word."
+    }
+  ],
+  "against": [
+    {
+      "word": "against",
+      "definition": "A common English word."
+    }
+  ],
+  "got": [
+    {
+      "word": "got",
+      "definition": "A common English word."
+    }
+  ],
+  "login": [
+    {
+      "word": "login",
+      "definition": "A common English word."
+    }
+  ],
+  "something": [
+    {
+      "word": "something",
+      "definition": "A common English word."
+    }
+  ],
+  "rss": [
+    {
+      "word": "rss",
+      "definition": "A common English word."
+    }
+  ],
+  "until": [
+    {
+      "word": "until",
+      "definition": "A common English word."
+    }
+  ],
+  "updated": [
+    {
+      "word": "updated",
+      "definition": "A common English word."
+    }
+  ],
+  "whether": [
+    {
+      "word": "whether",
+      "definition": "A common English word."
+    }
+  ],
+  "upon": [
+    {
+      "word": "upon",
+      "definition": "On; at the time of; immediately after."
+    }
+  ],
+  "microsoft": [
+    {
+      "word": "microsoft",
+      "definition": "A common English word."
+    }
+  ],
+  "via": [
+    {
+      "word": "via",
+      "definition": "A common English word."
+    }
+  ],
+  "else": [
+    {
+      "word": "else",
+      "definition": "A common English word."
+    }
+  ],
+  "everything": [
+    {
+      "word": "everything",
+      "definition": "A common English word."
+    }
+  ],
+  "jul": [
+    {
+      "word": "jul",
+      "definition": "A common English word."
+    }
+  ],
+  "jun": [
+    {
+      "word": "jun",
+      "definition": "A common English word."
+    }
+  ],
+  "sony": [
+    {
+      "word": "sony",
+      "definition": "A common English word."
+    }
+  ],
+  "among": [
+    {
+      "word": "among",
+      "definition": "A common English word."
+    }
+  ],
+  "created": [
+    {
+      "word": "created",
+      "definition": "A common English word."
+    }
+  ],
+  "doing": [
+    {
+      "word": "doing",
+      "definition": "A common English word."
+    }
+  ],
+  "although": [
+    {
+      "word": "although",
+      "definition": "A common English word."
+    }
+  ],
+  "seen": [
+    {
+      "word": "seen",
+      "definition": "A common English word."
+    }
+  ],
+  "anything": [
+    {
+      "word": "anything",
+      "definition": "A common English word."
+    }
+  ],
+  "eur": [
+    {
+      "word": "eur",
+      "definition": "A common English word."
+    }
+  ],
+  "pdf": [
+    {
+      "word": "pdf",
+      "definition": "A common English word."
+    }
+  ],
+  "anyone": [
+    {
+      "word": "anyone",
+      "definition": "A common English word."
+    }
+  ],
+  "came": [
+    {
+      "word": "came",
+      "definition": "A common English word."
+    }
+  ],
+  "usr": [
+    {
+      "word": "usr",
+      "definition": "A common English word."
+    }
+  ],
+  "com": [
+    {
+      "word": "com",
+      "definition": "A common English word."
+    }
+  ],
+  "pre": [
+    {
+      "word": "pre",
+      "definition": "A common English word."
+    }
+  ],
+  "shown": [
+    {
+      "word": "shown",
+      "definition": "A common English word."
+    }
+  ],
+  "went": [
+    {
+      "word": "went",
+      "definition": "A common English word."
+    }
+  ],
+  "took": [
+    {
+      "word": "took",
+      "definition": "A common English word."
+    }
+  ],
+  "cnet": [
+    {
+      "word": "cnet",
+      "definition": "A common English word."
+    }
+  ],
+  "ltd": [
+    {
+      "word": "ltd",
+      "definition": "A common English word."
+    }
+  ],
+  "los": [
+    {
+      "word": "los",
+      "definition": "A common English word."
+    }
+  ],
+  "associated": [
+    {
+      "word": "associated",
+      "definition": "A common English word."
+    }
+  ],
+  "everyone": [
+    {
+      "word": "everyone",
+      "definition": "A common English word."
+    }
+  ],
+  "tue": [
+    {
+      "word": "tue",
+      "definition": "A common English word."
+    }
+  ],
+  "paypal": [
+    {
+      "word": "paypal",
+      "definition": "A common English word."
+    }
+  ],
+  "thu": [
+    {
+      "word": "thu",
+      "definition": "A common English word."
+    }
+  ],
+  "nokia": [
+    {
+      "word": "nokia",
+      "definition": "A common English word."
+    }
+  ],
+  "tel": [
+    {
+      "word": "tel",
+      "definition": "A common English word."
+    }
+  ],
+  "gmt": [
+    {
+      "word": "gmt",
+      "definition": "A common English word."
+    }
+  ],
+  "told": [
+    {
+      "word": "told",
+      "definition": "A common English word."
+    }
+  ],
+  "xml": [
+    {
+      "word": "xml",
+      "definition": "A common English word."
+    }
+  ],
+  "feet": [
+    {
+      "word": "feet",
+      "definition": "A common English word."
+    }
+  ],
+  "wrote": [
+    {
+      "word": "wrote",
+      "definition": "A common English word."
+    }
+  ],
+  "multi": [
+    {
+      "word": "multi",
+      "definition": "A common English word."
+    }
+  ],
+  "prev": [
+    {
+      "word": "prev",
+      "definition": "A common English word."
+    }
+  ],
+  "ads": [
+    {
+      "word": "ads",
+      "definition": "A common English word."
+    }
+  ],
+  "int": [
+    {
+      "word": "int",
+      "definition": "A common English word."
+    }
+  ],
+  "proposed": [
+    {
+      "word": "proposed",
+      "definition": "A common English word."
+    }
+  ],
+  "released": [
+    {
+      "word": "released",
+      "definition": "A common English word."
+    }
+  ],
+  "unless": [
+    {
+      "word": "unless",
+      "definition": "A common English word."
+    }
+  ],
+  "usb": [
+    {
+      "word": "usb",
+      "definition": "A common English word."
+    }
+  ],
+  "php": [
+    {
+      "word": "php",
+      "definition": "A common English word."
+    }
+  ],
+  "phentermine": [
+    {
+      "word": "phentermine",
+      "definition": "A common English word."
+    }
+  ],
+  "yourself": [
+    {
+      "word": "yourself",
+      "definition": "The reflexive form of \"you\" (singular)."
+    }
+  ],
+  "etc": [
+    {
+      "word": "etc",
+      "definition": "Abbreviation of et cetera (\"and the rest\")."
+    }
+  ],
+  "submitted": [
+    {
+      "word": "submitted",
+      "definition": "A common English word."
+    }
+  ],
+  "keywords": [
+    {
+      "word": "keywords",
+      "definition": "A common English word."
+    }
+  ],
+  "msn": [
+    {
+      "word": "msn",
+      "definition": "A common English word."
+    }
+  ],
+  "itself": [
+    {
+      "word": "itself",
+      "definition": "The reflexive form of \"it\"."
+    }
+  ],
+  "las": [
+    {
+      "word": "las",
+      "definition": "A common English word."
+    }
+  ],
+  "isbn": [
+    {
+      "word": "isbn",
+      "definition": "A common English word."
+    }
+  ],
+  "themselves": [
+    {
+      "word": "themselves",
+      "definition": "The reflexive form of \"they\"."
+    }
+  ],
+  "highest": [
+    {
+      "word": "highest",
+      "definition": "A common English word."
+    }
+  ],
+  "largest": [
+    {
+      "word": "largest",
+      "definition": "A common English word."
+    }
+  ],
+  "dev": [
+    {
+      "word": "dev",
+      "definition": "A common English word."
+    }
+  ],
+  "vol": [
+    {
+      "word": "vol",
+      "definition": "A common English word."
+    }
+  ],
+  "whose": [
+    {
+      "word": "whose",
+      "definition": "Belonging to or associated with which person."
+    }
+  ],
+  "milf": [
+    {
+      "word": "milf",
+      "definition": "A common English word."
+    }
+  ],
+  "ringtones": [
+    {
+      "word": "ringtones",
+      "definition": "A common English word."
+    }
+  ],
+  "met": [
+    {
+      "word": "met",
+      "definition": "A common English word."
+    }
+  ],
+  "xbox": [
+    {
+      "word": "xbox",
+      "definition": "A common English word."
+    }
+  ],
+  "llc": [
+    {
+      "word": "llc",
+      "definition": "A common English word."
+    }
+  ],
+  "ibm": [
+    {
+      "word": "ibm",
+      "definition": "A common English word."
+    }
+  ],
+  "brought": [
+    {
+      "word": "brought",
+      "definition": "A common English word."
+    }
+  ],
+  "himself": [
+    {
+      "word": "himself",
+      "definition": "The reflexive form of \"he\"."
+    }
+  ],
+  "nor": [
+    {
+      "word": "nor",
+      "definition": "A common English word."
+    }
+  ],
+  "keyword": [
+    {
+      "word": "keyword",
+      "definition": "A common English word."
+    }
+  ],
+  "username": [
+    {
+      "word": "username",
+      "definition": "A common English word."
+    }
+  ],
+  "produced": [
+    {
+      "word": "produced",
+      "definition": "A common English word."
+    }
+  ],
+  "generated": [
+    {
+      "word": "generated",
+      "definition": "A common English word."
+    }
+  ],
+  "samsung": [
+    {
+      "word": "samsung",
+      "definition": "A common English word."
+    }
+  ],
+  "began": [
+    {
+      "word": "began",
+      "definition": "A common English word."
+    }
+  ],
+  "del": [
+    {
+      "word": "del",
+      "definition": "A common English word."
+    }
+  ],
+  "myself": [
+    {
+      "word": "myself",
+      "definition": "The reflexive form of \"I\"."
+    }
+  ],
+  "admin": [
+    {
+      "word": "admin",
+      "definition": "A common English word."
+    }
+  ],
+  "designated": [
+    {
+      "word": "designated",
+      "definition": "A common English word."
+    }
+  ],
+  "cds": [
+    {
+      "word": "cds",
+      "definition": "A common English word."
+    }
+  ],
+  "became": [
+    {
+      "word": "became",
+      "definition": "A common English word."
+    }
+  ],
+  "motorola": [
+    {
+      "word": "motorola",
+      "definition": "A common English word."
+    }
+  ],
+  "towards": [
+    {
+      "word": "towards",
+      "definition": "A common English word."
+    }
+  ],
+  "gave": [
+    {
+      "word": "gave",
+      "definition": "A common English word."
+    }
+  ],
+  "kong": [
+    {
+      "word": "kong",
+      "definition": "A common English word."
+    }
+  ],
+  "died": [
+    {
+      "word": "died",
+      "definition": "A common English word."
+    }
+  ],
+  "sitemap": [
+    {
+      "word": "sitemap",
+      "definition": "A common English word."
+    }
+  ],
+  "moved": [
+    {
+      "word": "moved",
+      "definition": "A common English word."
+    }
+  ],
+  "cvs": [
+    {
+      "word": "cvs",
+      "definition": "A common English word."
+    }
+  ],
+  "ave": [
+    {
+      "word": "ave",
+      "definition": "A common English word."
+    }
+  ],
+  "compared": [
+    {
+      "word": "compared",
+      "definition": "A common English word."
+    }
+  ],
+  "hentai": [
+    {
+      "word": "hentai",
+      "definition": "A common English word."
+    }
+  ],
+  "named": [
+    {
+      "word": "named",
+      "definition": "A common English word."
+    }
+  ],
+  "issued": [
+    {
+      "word": "issued",
+      "definition": "A common English word."
+    }
+  ],
+  "supplied": [
+    {
+      "word": "supplied",
+      "definition": "A common English word."
+    }
+  ],
+  "stats": [
+    {
+      "word": "stats",
+      "definition": "A common English word."
+    }
+  ],
+  "estimated": [
+    {
+      "word": "estimated",
+      "definition": "A common English word."
+    }
+  ],
+  "served": [
+    {
+      "word": "served",
+      "definition": "A common English word."
+    }
+  ],
+  "vhs": [
+    {
+      "word": "vhs",
+      "definition": "A common English word."
+    }
+  ],
+  "criteria": [
+    {
+      "word": "criteria",
+      "definition": "A common English word."
+    }
+  ],
+  "pubmed": [
+    {
+      "word": "pubmed",
+      "definition": "A common English word."
+    }
+  ],
+  "hong": [
+    {
+      "word": "hong",
+      "definition": "A common English word."
+    }
+  ],
+  "logged": [
+    {
+      "word": "logged",
+      "definition": "A common English word."
+    }
+  ],
+  "forgot": [
+    {
+      "word": "forgot",
+      "definition": "A common English word."
+    }
+  ],
+  "knew": [
+    {
+      "word": "knew",
+      "definition": "A common English word."
+    }
+  ],
+  "bought": [
+    {
+      "word": "bought",
+      "definition": "A common English word."
+    }
+  ],
+  "ups": [
+    {
+      "word": "ups",
+      "definition": "A common English word."
+    }
+  ],
+  "tripadvisor": [
+    {
+      "word": "tripadvisor",
+      "definition": "A common English word."
+    }
+  ],
+  "filed": [
+    {
+      "word": "filed",
+      "definition": "A common English word."
+    }
+  ],
+  "managed": [
+    {
+      "word": "managed",
+      "definition": "A common English word."
+    }
+  ],
+  "toward": [
+    {
+      "word": "toward",
+      "definition": "A common English word."
+    }
+  ],
+  "shemale": [
+    {
+      "word": "shemale",
+      "definition": "A common English word."
+    }
+  ],
+  "introduced": [
+    {
+      "word": "introduced",
+      "definition": "A common English word."
+    }
+  ],
+  "usd": [
+    {
+      "word": "usd",
+      "definition": "A common English word."
+    }
+  ],
+  "intel": [
+    {
+      "word": "intel",
+      "definition": "A common English word."
+    }
+  ],
+  "referred": [
+    {
+      "word": "referred",
+      "definition": "A common English word."
+    }
+  ],
+  "whom": [
+    {
+      "word": "whom",
+      "definition": "The objective case of \"who\"."
+    }
+  ],
+  "devel": [
+    {
+      "word": "devel",
+      "definition": "A common English word."
+    }
+  ],
+  "guaranteed": [
+    {
+      "word": "guaranteed",
+      "definition": "A common English word."
+    }
+  ],
+  "hey": [
+    {
+      "word": "hey",
+      "definition": "A common English word."
+    }
+  ],
+  "bbc": [
+    {
+      "word": "bbc",
+      "definition": "A common English word."
+    }
+  ],
+  "avg": [
+    {
+      "word": "avg",
+      "definition": "A common English word."
+    }
+  ],
+  "carried": [
+    {
+      "word": "carried",
+      "definition": "A common English word."
+    }
+  ],
+  "panasonic": [
+    {
+      "word": "panasonic",
+      "definition": "A common English word."
+    }
+  ],
+  "permalink": [
+    {
+      "word": "permalink",
+      "definition": "A common English word."
+    }
+  ],
+  "caused": [
+    {
+      "word": "caused",
+      "definition": "A common English word."
+    }
+  ],
+  "easier": [
+    {
+      "word": "easier",
+      "definition": "A common English word."
+    }
+  ],
+  "src": [
+    {
+      "word": "src",
+      "definition": "A common English word."
+    }
+  ],
+  "trackback": [
+    {
+      "word": "trackback",
+      "definition": "A common English word."
+    }
+  ],
+  "onto": [
+    {
+      "word": "onto",
+      "definition": "A common English word."
+    }
+  ],
+  "zum": [
+    {
+      "word": "zum",
+      "definition": "A common English word."
+    }
+  ],
+  "diff": [
+    {
+      "word": "diff",
+      "definition": "A common English word."
+    }
+  ],
+  "sql": [
+    {
+      "word": "sql",
+      "definition": "A common English word."
+    }
+  ],
+  "sexo": [
+    {
+      "word": "sexo",
+      "definition": "A common English word."
+    }
+  ]
 }

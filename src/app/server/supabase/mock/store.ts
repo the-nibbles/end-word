@@ -1,4 +1,4 @@
-import type { RoomListItem, RoomRow } from "@/shared/roomTypes";
+import type { RoomListItem, RoomRow } from "@/shared/typesRoom";
 import { getRealtimeHub } from "@/app/server/supabase/mock/realtimeHub";
 
 const INVITE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -71,7 +71,6 @@ class MockRoomStore {
       updated_at: now,
     };
     this.rooms.set(full.roomid, full);
-    getRealtimeHub().emitRoomUpdate(full.roomid, full);
     return full;
   }
 
@@ -89,7 +88,6 @@ class MockRoomStore {
       updated_at: patch.updated_at ?? new Date().toISOString(),
     };
     this.rooms.set(roomId, next);
-    getRealtimeHub().emitRoomUpdate(roomId, next);
     return next;
   }
 

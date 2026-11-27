@@ -2,12 +2,13 @@ import { useStopwatch } from "react-timer-hook";
 import { useEffect } from "react";
 import { GameStatus } from "@/shared/types";
 import { ConsoleTransport, LogLayer } from 'loglayer';
+import { Files, isLoggingEnabled } from "@/lib/client/logging-manager";
 
-const L = "useCountdown";
+const L: Files = "useCountdown";
 const logger = new LogLayer({
 	transport: new ConsoleTransport({
 		logger: console,
-		enabled: process.env.NODE_ENV !== "production",
+		enabled: isLoggingEnabled(L),
 		appendObjectData: true
 	})
 }).withPrefix(L)
@@ -29,7 +30,8 @@ export function useCountdown(
 ): Countdown {
 	const durationMs = duration * 1000;
 	const sw = useStopwatch({
-		autoStart: false,
+        autoStart: false,
+		interval: 90,
 	});
 
 	const remainingMilliSeconds = Math.max(

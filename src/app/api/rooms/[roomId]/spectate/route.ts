@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { getSessionUser, getAdmin } from "@/app/server/auth/session";
 import { fetchRoom, addRoomSpectator, removeRoomSpectator } from "@/app/server/game/roomDb";
-import { broadcastRoomGameState, broadcastRoomSpectators } from "@/app/server/game/roomBroadcast";
+import { broadcastRoomSpectators } from "@/app/server/game/roomBroadcast";
 import { leaveRoom } from "@/app/server/game/roomService";
-import { toGameStateEmit } from "@/shared/GameState";
 import { rowToGameState } from "@/shared/roomRow";
 import { roomAccessCookie } from "@/shared/site-lock";
 import { envGet } from "@/app/server/env";
@@ -34,7 +33,7 @@ export async function POST(request: Request, { params }: Params) {
 			const response = NextResponse.json({
 				success: true,
 				message: "Already spectating",
-				gameState: toGameStateEmit(rowToGameState(row)),
+				gameState: rowToGameState(row),
 				spectators: existingSpectators,
 			});
 			response.cookies.set(roomAccessCookie(roomId), "1", {
@@ -50,7 +49,7 @@ export async function POST(request: Request, { params }: Params) {
 		const displayName = user.user_metadata?.display_name ?? user.email ?? "Spectator";
 
 		let dissolved = false;
-		let gameState = toGameStateEmit(rowToGameState(row));
+		let gameState = rowToGameState(row);
 
 		const isPlayer = row.player_user_map?.[user.id] !== undefined;
 		if (isPlayer) {
@@ -80,7 +79,7 @@ export async function POST(request: Request, { params }: Params) {
 		if (!isPlayer) {
 			const updatedRow = await fetchRoom(admin, roomId);
 			if (updatedRow) {
-				gameState = toGameStateEmit(rowToGameState(updatedRow));
+				gameState = rowToGameState(updatedRow);
 			}
 		}
 

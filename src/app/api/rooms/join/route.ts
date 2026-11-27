@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUser, getAdmin } from "@/app/server/auth/session";
-import { joinRoom, joinRoomByInviteCode } from "@/app/server/game/roomService";
+import { JoinResult, joinRoom, joinRoomByInviteCode } from "@/app/server/game/roomService";
 import { fetchRoomByInviteCode } from "@/app/server/game/roomDb";
 import { roomAccessCookie } from "@/shared/site-lock";
 import { envGet } from "@/app/server/env";
@@ -19,7 +19,7 @@ export async function POST(request: Request) {
 		const admin = getAdmin();
 
 		let roomId: string | undefined;
-		let result;
+		let result: JoinResult;
 
 		if (body.inviteCode) {
 			result = await joinRoomByInviteCode(
@@ -40,6 +40,15 @@ export async function POST(request: Request) {
 
 		if (result.success && roomId) {
 			logger.info("POST /api/rooms/join", "Join successful", { roomId, inviteCode: !!body.inviteCode });
+
+			// Best-effort: persist display_name to auth metadata for downstream
+			// routes (spectate, toggle-role). Non-blocking — join already succeeded.
+			try {
+				await admin.auth.admin.updateUserById(user.id, { user_metadata: { display_name: displayName } });
+			} catch (e) {
+				logger.error("POST /api/rooms/join", "Failed to update user metadata", { error: String(e) });
+			}
+
 			const response = NextResponse.json(result, { status: 200 });
 			response.cookies.set(roomAccessCookie(roomId), "1", {
 				httpOnly: true,
