@@ -3,7 +3,7 @@
 import { Files, isLoggingEnabled } from "@/lib/client/logging-manager";
 import { gameStrings } from "@/lib/client/ui/game-strings";
 import { GameStatus, Player, PlayersArray } from "@/shared/types";
-import { getWinnerPlayer } from "@/shared/utils";
+import { getWinnerPlayer, isActivePlayer } from "@/shared/utils";
 import { ConsoleTransport, LogLayer } from 'loglayer';
 import { JSX, useCallback, useState } from "react";
 
@@ -122,8 +122,14 @@ export default function GameOverlay({
 			});
 	}
 
-	function winnerName() {
-		return getWinnerPlayer(players)?.name ?? gameStrings.noWinner;
+    function winnerName() {
+        const playersArray = players.filter(p => isActivePlayer(p));
+        if (playersArray.length == 1) {
+            return playersArray[0].name;
+        } else {
+            const winner = playersArray.find((p) => isActivePlayer(p) && p.health > 0);
+            return winner ? winner.name : "Error with winnerName()";
+        }
 	}
 
 	function waitingJsx() {
