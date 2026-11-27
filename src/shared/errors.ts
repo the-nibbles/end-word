@@ -104,11 +104,11 @@ export class PlayerUndefinedError extends AppError {
     }
 }
 
-export class ThisPlayerUndefinedError extends AppError {
-    constructor(details?: string, context?: Record<string, unknown>) {
-        super(details ?? "thisPlayer is undefined", "THIS_PLAYER_UNDEFINED", true, context);
-    }
-}
+// export class ThisPlayerUndefinedError extends AppError {
+//     constructor(details?: string, context?: Record<string, unknown>) {
+//         super(details ?? "thisPlayer is undefined", "THIS_PLAYER_UNDEFINED", true, context);
+//     }
+// }
 
 export class SeatNotAssignedError extends AppError {
     constructor(context?: Record<string, unknown>) {
@@ -194,11 +194,11 @@ export class PlayerUidUndefinedError extends AppError {
     }
 }
 
-export class GameStateHasNoThisPlayerError extends AppError {
-    constructor(context?: Record<string, unknown>) {
-        super("Game state has no thisPlayer", "GAME_STATE_HAS_NO_THIS_PLAYER", true, context);
-    }
-}
+// export class GameStateHasNoThisPlayerError extends AppError {
+//     constructor(context?: Record<string, unknown>) {
+//         super("Game state has no thisPlayer", "GAME_STATE_HAS_NO_THIS_PLAYER", true, context);
+//     }
+// }
 
 // =============================================================================
 // Socket / Connection
