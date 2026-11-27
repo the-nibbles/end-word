@@ -3,51 +3,54 @@
 import { useInputBoxStore } from "@/app/components/game/InputBox";
 import type { TypingDraftPayload } from "@/shared/typingDraft";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ConsoleTransport, LogLayer } from 'loglayer';
+import { ConsoleTransport, LogLayer } from "loglayer";
 import { Files, isLoggingEnabled } from "@/lib/client/logging-manager";
 
 const L: Files = "useTypingDraft";
-   const logger = new LogLayer({
-       transport: new ConsoleTransport({
-           logger: console,
-           enabled: isLoggingEnabled(L),
-           appendObjectData: true
-       })
-   }).withPrefix(L);
+const logger = new LogLayer({
+    transport: new ConsoleTransport({
+        logger: console,
+        enabled: isLoggingEnabled(L),
+        appendObjectData: true,
+    }),
+}).withPrefix(L);
 
 const THROTTLE_MS = 80;
 /** Avoid flicker when the typer pauses briefly between keystrokes. */
 const CLEAR_DELAY_MS = 450;
 
-function createThrottledSend(send: (text: string) => void) {
-	let lastSentAt = 0;
-	let pending: string | null = null;
-	let timer: ReturnType<typeof setTimeout> | null = null;
+function createThrottledSend(send: (text: string) => void): (text: string) => void {
+    let lastSentAt = 0;
+    let pending: string | null = null;
+    let timer: ReturnType<typeof setTimeout> | null = null;
 
-	const flush = () => {
-		if (pending === null) return;
-		send(pending);
-		lastSentAt = Date.now();
-		pending = null;
-	};
+    const flush = () => {
+        if (pending === null) return;
+        send(pending);
+        lastSentAt = Date.now();
+        pending = null;
+    };
 
-	return (text: string) => {
-		pending = text;
-		const now = Date.now();
-		if (now - lastSentAt >= THROTTLE_MS) {
-			if (timer) {
-				clearTimeout(timer);
-				timer = null;
-			}
-			flush();
-			return;
-		}
-		if (timer) return;
-		timer = setTimeout(() => {
-			timer = null;
-			flush();
-		}, THROTTLE_MS - (now - lastSentAt));
-	};
+    return (text: string) => {
+        pending = text;
+        const now = Date.now();
+        if (now - lastSentAt >= THROTTLE_MS) {
+            if (timer) {
+                clearTimeout(timer);
+                timer = null;
+            }
+            flush();
+            return;
+        }
+        if (timer) return;
+        timer = setTimeout(
+            () => {
+                timer = null;
+                flush();
+            },
+            THROTTLE_MS - (now - lastSentAt),
+        );
+    };
 }
 
 /**
@@ -77,99 +80,100 @@ function createThrottledSend(send: (text: string) => void) {
  * See `@/shared/typingDraft` and game-v2 input components for usage details.
  */
 export function useTypingDraft(
-	roomId: string,
-	options: {
-		userId: string;
-		/** True when this client is the active turn player and may type. */
-		broadcastEnabled: boolean;
-		/** Seat of this client when broadcasting (from gameState.thisPlayer.seat). */
-		turnSeat?: number;
-		/** True when this client should show others' drafts (multiplayer, playing). */
-		receiveEnabled: boolean;
-		/** Function to send typing drafts over the Realtime channel. */
-		sendTypingDraft: (text: string, seat: number) => void;
-	}
+    roomId: string,
+    options: {
+        userId: string;
+        /** True when this client is the active turn player and may type. */
+        broadcastEnabled: boolean;
+        /** Seat of this client when broadcasting (from gameState.thisPlayer.seat). */
+        turnSeat?: number;
+        /** True when this client should show others' drafts (multiplayer, playing). */
+        receiveEnabled: boolean;
+        /** Function to send typing drafts over the Realtime channel. */
+        sendTypingDraft: (text: string, seat: number) => void;
+    },
 ) {
-	const { userId, broadcastEnabled, turnSeat, receiveEnabled, sendTypingDraft } = options;
-	const [remoteDraft, setRemoteDraft] = useState<TypingDraftPayload | null>(null);
-	const sendRef = useRef<(text: string) => void>(() => { });
-	const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-	const turnSeatRef = useRef(turnSeat);
-	turnSeatRef.current = turnSeat;
+    const { userId, broadcastEnabled, turnSeat, receiveEnabled, sendTypingDraft } = options;
+    const inputBoxStore = useInputBoxStore();
+    const [remoteDraft, setRemoteDraft] = useState<TypingDraftPayload | null>(null);
+    const sendRef = useRef<(text: string) => void>(() => {});
+    const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const turnSeatRef = useRef(turnSeat);
+    const throttledSend = useRef<ReturnType<typeof createThrottledSend>>();
 
-	const onTypingDraft = useCallback(
-		(payload: TypingDraftPayload) => {
-			if (!receiveEnabled) {
-				logger.withMetadata({ userId: payload.userId, seat: payload.seat }).debug("onTypingDraft skipped (receive disabled)");
-				return;
-			}
-			if (payload.userId === userId) return;
+    const onTypingDraft = useCallback(
+        (payload: TypingDraftPayload) => {
+            if (!receiveEnabled) {
+                logger
+                    .withMetadata({ userId: payload.userId, seat: payload.seat })
+                    .debug("onTypingDraft skipped (receive disabled)");
+                return;
+            }
+            if (payload.userId === userId) return;
 
-			logger.withMetadata({ userId: payload.userId, seat: payload.seat, textLength: payload.text?.length }).debug("onTypingDraft received");
+            logger
+                .withMetadata({ userId: payload.userId, seat: payload.seat, textLength: payload.text?.length })
+                .debug("onTypingDraft received");
 
-			if (clearTimerRef.current) {
-				clearTimeout(clearTimerRef.current);
-				clearTimerRef.current = null;
-			}
+            if (clearTimerRef.current) {
+                clearTimeout(clearTimerRef.current);
+                clearTimerRef.current = null;
+            }
 
-			if (!payload.text) {
-				clearTimerRef.current = setTimeout(() => {
-					setRemoteDraft(null);
-					clearTimerRef.current = null;
-				}, CLEAR_DELAY_MS);
-				return;
-			}
-			setRemoteDraft(payload);
-		},
-		[receiveEnabled, userId]
-	);
+            if (!payload.text) {
+                clearTimerRef.current = setTimeout(() => {
+                    setRemoteDraft(null);
+                    clearTimerRef.current = null;
+                }, CLEAR_DELAY_MS);
+                return;
+            }
+            setRemoteDraft(payload);
+        },
+        [receiveEnabled, userId],
+    );
 
-	useEffect(() => {
-		sendRef.current = (text: string) => {
-			const seat = turnSeatRef.current;
-			if (seat === undefined) return;
-			sendTypingDraft(text, seat);
-		};
-	}, [sendTypingDraft]);
+    useEffect(() => {
+        sendRef.current = (text: string) => {
+            const seat = turnSeatRef.current;
+            if (seat === undefined) return;
+            sendTypingDraft(text, seat);
+        };
+    }, [sendTypingDraft]);
 
-	useEffect(() => {
-		if (!receiveEnabled) {
-			setRemoteDraft(null);
-		}
-	}, [receiveEnabled]);
+    useEffect(() => {
+        throttledSend.current = createThrottledSend((text) => sendRef.current(text));
+    }, []);
 
-	const throttledSend = useRef(createThrottledSend((text) => sendRef.current(text)));
-	useEffect(() => {
-		throttledSend.current = createThrottledSend((text) => sendRef.current(text));
-	}, []);
+    useEffect(() => {
+        logger.withMetadata({ broadcastEnabled }).debug("broadcastEnabled changed");
+        if (!broadcastEnabled) {
+            sendRef.current("");
+            return;
+        }
 
-	useEffect(() => {
-		logger.withMetadata({ broadcastEnabled }).debug("broadcastEnabled changed");
-		if (!broadcastEnabled) {
-			sendRef.current("");
-			return;
-		}
+        let last = inputBoxStore.getState().inputValue;
+        logger.withMetadata({ initialValue: last }).debug("starting broadcast subscription");
+        throttledSend.current(last);
 
-		const store = useInputBoxStore();
-		let last = store.getState().inputValue;
-		logger.withMetadata({ initialValue: last }).debug("starting broadcast subscription");
-		throttledSend.current(last);
+        return inputBoxStore.subscribe((state) => {
+            if (state.inputValue === last) return;
+            last = state.inputValue;
+            throttledSend.current(state.inputValue);
+        });
+    }, [broadcastEnabled]);
 
-		return store.subscribe((state) => {
-			if (state.inputValue === last) return;
-			last = state.inputValue;
-			throttledSend.current(state.inputValue);
-		});
-	}, [broadcastEnabled]);
+    useEffect(() => {
+        return () => {
+            if (clearTimerRef.current) clearTimeout(clearTimerRef.current);
+            sendRef.current("");
+        };
+    }, []);
 
-	useEffect(() => {
-		return () => {
-			if (clearTimerRef.current) clearTimeout(clearTimerRef.current);
-			sendRef.current("");
-		};
-	}, []);
+    const clearRemoteDraft = useCallback(() => setRemoteDraft(null), []);
 
-	const clearRemoteDraft = useCallback(() => setRemoteDraft(null), []);
-
-	return { remoteDraft, clearRemoteDraft, onTypingDraft };
+    return {
+        remoteDraft: receiveEnabled ? remoteDraft : null,
+        clearRemoteDraft,
+        onTypingDraft,
+    };
 }
