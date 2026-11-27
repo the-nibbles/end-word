@@ -26,7 +26,6 @@ export default function TimerBar({ timer }: TimerBarProps) {
 		<>
 			<div className="g2-timer-bar" role="timer">
 			<p> {timer.remainingSeconds}s </p>
-				<p> {timer.remainingMilliSeconds}s </p>
 				<div className="g2-timer-bar-track">
 					<div
 						className={`w-full h-2 ${timer.isPaused ? "bg-gray-500" : "bg-blue-500"} origin-left`}
