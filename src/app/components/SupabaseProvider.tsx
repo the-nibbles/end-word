@@ -18,7 +18,7 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
             } = await supabase.auth.getSession();
 			if (!session) {
                 const { data } = await supabase.auth.signInAnonymously();
-                console.log(`Anonymously signed in: ${JSON.stringify(data ?? {})}`);
+                // console.log(`Anonymously signed in: ${JSON.stringify(data ?? {})}`);
             }
 			if (!cancelled) setReady(true);
 		})();
