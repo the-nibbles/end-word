@@ -6,6 +6,7 @@ import type { Player as PlayerType } from "@/shared/types";
 import type { ActiveEmote } from "@/shared/emote";
 import { PlayerHealth } from "@/app/components/game/PlayerHealth";
 import EmoteBanner from "@/app/components/game/EmoteBanner";
+import type { Countdown } from "@/app/hooks/useCountdown";
 import { gameStrings } from "@/lib/client/ui/game-strings";
 import "./game-v2.css";
 
@@ -21,6 +22,8 @@ export interface PlayerCardProps {
 	/** Remaining time in seconds (for timer display). */
 	timeRemaining?: number;
 	timerDuration?: number;
+	/** Turn countdown; pauses the timer bar animation while the countdown is paused. */
+	timer?: Countdown;
 	activeEmotes?: ActiveEmote[];
 	onEmoteComplete?: (id: string) => void;
 }
@@ -38,6 +41,7 @@ export default function PlayerCard({
 	compact = false,
 	timeRemaining,
 	timerDuration,
+	timer,
 	activeEmotes,
 	onEmoteComplete,
 }: PlayerCardProps) {
@@ -161,7 +165,10 @@ export default function PlayerCard({
 											width: "100%",
 											background: turn ? "linear-gradient(90deg, #06b6d4, #22d3ee)" : "var(--g2-muted)",
 											...(turn
-												? { animation: `shrink-width ${timeRemaining}s linear forwards` }
+												? {
+													animation: `shrink-width ${timeRemaining}s linear forwards`,
+													animationPlayState: timer?.isPaused ? "paused" : "running",
+												}
 												: {}),
 										}}
 									/>

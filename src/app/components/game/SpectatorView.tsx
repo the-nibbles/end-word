@@ -444,6 +444,7 @@ export default function SpectatorView({
                         <PlayersRoster
                             gameState={clientState}
                             turnTypingText={turnTypingText}
+                            timer={timer}
                             activeEmotes={activeEmotes}
                             onEmoteComplete={handleEmoteComplete}
                         />

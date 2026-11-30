@@ -643,6 +643,7 @@ export default function GameV2({
                         <PlayersRoster
                             gameState={gameState}
                             turnTypingText={turnTypingText}
+                            timer={countdown}
                             activeEmotes={activeEmotes}
                             onEmoteComplete={handleEmoteComplete}
                         />
