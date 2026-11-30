@@ -2,6 +2,7 @@
 
 import type { GameState } from "@/shared/types";
 import type { ActiveEmote } from "@/shared/emote";
+import type { Countdown } from "@/app/hooks/useCountdown";
 import { isActivePlayer, isPlayerTurn } from "@/shared/utils";
 import { gameStrings } from "@/lib/client/ui/game-strings";
 import PlayerCard, { EmptySeatCard } from "@/app/components/game/PlayerCard";
@@ -13,6 +14,8 @@ export interface PlayersRosterProps {
 	hideEmptySeats?: boolean;
 	/** Partial word from the player whose turn it is (spectators only). */
 	turnTypingText?: string;
+	/** Turn countdown, passed to the card whose turn it is so its timer bar pauses with it. */
+	timer?: Countdown;
 	activeEmotes?: ActiveEmote[];
 	onEmoteComplete?: (id: string) => void;
 }
@@ -25,6 +28,7 @@ export default function PlayersRoster({
 	gameState,
 	hideEmptySeats = true,
 	turnTypingText,
+	timer,
 	activeEmotes,
 	onEmoteComplete,
 }: PlayersRosterProps) {
@@ -67,6 +71,7 @@ export default function PlayersRoster({
 							compact
 							timeRemaining={p.timeRemaining}
 							timerDuration={timerDuration}
+							timer={onTurn ? timer : undefined}
 							activeEmotes={activeEmotes}
 							onEmoteComplete={onEmoteComplete}
 						/>
